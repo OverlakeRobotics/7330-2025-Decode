@@ -49,8 +49,9 @@ public class MainCode extends OpMode {
     IMU imu;
 
     // AprilTag / Vision
-    private static final boolean USE_WEBCAM = true;  /
+    private static final boolean USE_WEBCAM = true;
     private AprilTagProcessor aprilTag;
+    private int motifID;
     private VisionPortal visionPortal;
 
     private final Position cameraPosition = new Position(DistanceUnit.INCH, 0, 0, 0, 0);
@@ -156,6 +157,7 @@ public class MainCode extends OpMode {
         // AprilTag telemetry
         telemetryAprilTag();
         telemetry.update();
+        motifAprilTag();
 
         // Update previous button states
         prevA = gamepad1.a;
@@ -231,6 +233,23 @@ public class MainCode extends OpMode {
                         detection.robotPose.getOrientation().getRoll(AngleUnit.DEGREES)));
             } else {
                 telemetry.addLine(String.format("ID %d: (no metadata/pose)", detection.id));
+            }
+        }
+    }
+
+    private void motifAprilTag() {
+        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
+
+        for (AprilTagDetection detection : currentDetections) {
+            if (detection.id == 21) {
+                telemetry.addLine(String.format("Motif: GPP"));
+                motifID = detection.id;
+            } else if (detection.id == 22) {
+                telemetry.addLine(String.format("Motif: PGP"));
+                motifID = detection.id;
+            } else if (detection.id == 23) {
+                telemetry.addLine(String.format("Motif: PPG"));
+                motifID = detection.id;
             }
         }
     }
