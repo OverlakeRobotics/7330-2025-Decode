@@ -51,8 +51,19 @@ public class MainCode extends OpMode {
     // AprilTag / Vision
     private static final boolean USE_WEBCAM = true;
     private AprilTagProcessor aprilTag;
-    private int motifID;
     private VisionPortal visionPortal;
+    private int motifID = -1;
+    private boolean isMotif(int id) {
+        return id == 21 || id == 22 || id == 23;
+    }
+    private String motifName(int id) {
+        switch (id) {
+            case 21: return "GPP";
+            case 22: return "PGP";
+            case 23: return "PPG";
+            default: return "NONE";
+        }
+    }
 
     private final Position cameraPosition = new Position(DistanceUnit.INCH, 0, 0, 0, 0);
     private final YawPitchRollAngles cameraOrientation =
@@ -155,9 +166,8 @@ public class MainCode extends OpMode {
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x * 0.4);
 
         // AprilTag telemetry
-        telemetryAprilTag();
+        getAprilTag();
         telemetry.update();
-        motifAprilTag();
 
         // Update previous button states
         prevA = gamepad1.a;
@@ -214,14 +224,14 @@ public class MainCode extends OpMode {
         visionPortal = builder.build();
     }
 
-    private void telemetryAprilTag() {
+    private void getAprilTag() {
         if (aprilTag == null) return;
 
         List<AprilTagDetection> currentDetections = aprilTag.getDetections();
         telemetry.addData("# AprilTags Detected", currentDetections.size());
 
         for (AprilTagDetection detection : currentDetections) {
-            if (detection.metadata != null && detection.robotPose != null) {
+            if (detection.metadata != null && detection.robotPose != null && !isMotif(detection.id)) {
                 telemetry.addLine(String.format("ID %d: %s", detection.id, detection.metadata.name));
                 telemetry.addLine(String.format("XYZ (in): %.1f, %.1f, %.1f",
                         detection.robotPose.getPosition().x,
@@ -234,24 +244,16 @@ public class MainCode extends OpMode {
             } else {
                 telemetry.addLine(String.format("ID %d: (no metadata/pose)", detection.id));
             }
-        }
-    }
 
-    private void motifAprilTag() {
-        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-
-        for (AprilTagDetection detection : currentDetections) {
-            if (detection.id == 21) {
-                telemetry.addLine(String.format("Motif: GPP"));
-                motifID = detection.id;
-            } else if (detection.id == 22) {
-                telemetry.addLine(String.format("Motif: PGP"));
-                motifID = detection.id;
-            } else if (detection.id == 23) {
-                telemetry.addLine(String.format("Motif: PPG"));
-                motifID = detection.id;
+            if (motifID == -1 && isMotif(detection.id)) {
+                switch (detection.id) {
+                    case 21: motifID = 21; break;
+                    case 22: motifID = 22; break;
+                    case 23: motifID = 23; break;
+                }
             }
         }
+        telemetry.addLine("Motif ID: " + motifID + " (" + motifName(motifID) + ")");
     }
 
     @Override
