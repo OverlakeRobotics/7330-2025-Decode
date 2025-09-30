@@ -200,7 +200,6 @@ public class MainCode extends OpMode {
             } else {
                 maxPower = 0.5;
             }
-
         }
         // If you press the left bumper, you get a drive from the point of view of the robot
         // (much like driving an RC vehicle)

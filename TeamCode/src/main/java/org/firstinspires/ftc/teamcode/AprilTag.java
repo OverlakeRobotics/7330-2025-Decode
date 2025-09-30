@@ -17,7 +17,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import java.util.List;
 
 public class AprilTag {
-    // AprilTag / Vision
+    // AprilTag/Vision
     private final boolean useWebcam;
     private final String webcamName;
     private AprilTagProcessor aprilTag;
