@@ -1,3 +1,31 @@
+/* Copyright (c) 2025 FIRST. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without modification,
+ * are permitted (subject to the limitations in the disclaimer below) provided that
+ * the following conditions are met:
+ *
+ * Redistributions of source code must retain the above copyright notice, this list
+ * of conditions and the following disclaimer.
+ *
+ * Redistributions in binary form must reproduce the above copyright notice, this
+ * list of conditions and the following disclaimer in the documentation and/or
+ * other materials provided with the distribution.
+ *
+ * Neither the name of FIRST nor the names of its contributors may be used to endorse or
+ * promote products derived from this software without specific prior written permission.
+ *
+ * NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY THIS
+ * LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -23,35 +51,53 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.List;
 
-@TeleOp(name = "USE THIS Main Code", group = "Robot")
+/*
+ * This OpMode illustrates how to program your robot to drive field relative.  This means
+ * that the robot drives the direction you push the joystick regardless of the current orientation
+ * of the robot.
+ *
+ * This OpMode assumes that you have four mecanum wheels each on its own motor named:
+ *   front_left_motor, front_right_motor, back_left_motor, back_right_motor
+ *
+ *   and that the left motors are flipped such that when they turn clockwise the wheel moves backwards
+ *
+ * Use Android Studio to Copy this Class, and Paste it into your team's code folder with a new name.
+ * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
+ *
+ */
+@TeleOp(name = "Main TeleOp", group = "Robot")
 public class MainCode extends OpMode {
-    // Drive motors
+    // This declares the four motors needed
     DcMotor frontLeftDrive;
     DcMotor frontRightDrive;
     DcMotor backLeftDrive;
     DcMotor backRightDrive;
 
-    // Other motors
     DcMotor flyWheel1;
     DcMotor flyWheel2;
+
     DcMotor intake;
 
-    // Servos
+    //servo declaration
     Servo pusher1;
     Servo pusher2;
 
     private static final double SERVO1_POS_A = 0.0;
-    private static final double SERVO1_POS_B = 0.5;
+    private static final double SERVO1_POS_B = -0.5;
     private static final double SERVO2_POS_A = 1.0;
     private static final double SERVO2_POS_B = 0.5;
 
-    // IMU
+    boolean servo1Toggle = false;
+    boolean servo2Toggle = false;
+
+    // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
 
     // AprilTag / Vision
     private static final boolean USE_WEBCAM = true;
     private AprilTagProcessor aprilTag;
     private VisionPortal visionPortal;
+
     private int motifID = -1;
     private boolean isMotif(int id) {
         return id == 21 || id == 22 || id == 23;
@@ -69,20 +115,19 @@ public class MainCode extends OpMode {
     private final YawPitchRollAngles cameraOrientation =
             new YawPitchRollAngles(AngleUnit.DEGREES, 0, -90, 0, 0);
 
-    // State
     double maxPower = 1.0;
-    double maxSpeed = 1.0;
+    double maxSpeed = 1.0;  // make this slower for outreaches
+
+    double targetHeading = 0.0;
+    boolean holdingHeading = false;
 
     boolean wheelsOn = true;
     boolean intakeOn = true;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
 
-    private boolean prevA = false, prevY = false, prevX = false, prevLB = false;
-
     @Override
     public void init() {
-        // Motors
         frontLeftDrive = hardwareMap.get(DcMotor.class, "front_left_drive");
         frontRightDrive = hardwareMap.get(DcMotor.class, "front_right_drive");
         backLeftDrive = hardwareMap.get(DcMotor.class, "back_left_drive");
@@ -90,14 +135,20 @@ public class MainCode extends OpMode {
 
         flyWheel1 = hardwareMap.get(DcMotor.class, "flywheel1");
         flyWheel2 = hardwareMap.get(DcMotor.class, "flywheel2");
-        intake   = hardwareMap.get(DcMotor.class, "intake");
 
-        // Directions
+        intake = hardwareMap.get(DcMotor.class, "intake");
+
+        // We set the left motors in reverse which is needed for drive trains where the left
+        // motors are opposite to the right ones.
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+
         flyWheel2.setDirection(DcMotor.Direction.REVERSE);
+
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
 
+        // This uses RUN_USING_ENCODER to be more accurate.   If you don't have the encoder
+        // wires, you should remove these
         frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -105,20 +156,23 @@ public class MainCode extends OpMode {
 
         flyWheel1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         flyWheel2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
         intake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        // Brakes
         frontLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // IMU
         imu = hardwareMap.get(IMU.class, "imu");
-        RevHubOrientationOnRobot orientationOnRobot = new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
-        );
+        // This needs to be changed to match the orientation on your robot
+        RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
+                RevHubOrientationOnRobot.LogoFacingDirection.UP;
+        RevHubOrientationOnRobot.UsbFacingDirection usbDirection =
+                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+
+        RevHubOrientationOnRobot orientationOnRobot = new
+                RevHubOrientationOnRobot(logoDirection, usbDirection);
         imu.initialize(new IMU.Parameters(orientationOnRobot));
 
         // Servos
@@ -129,9 +183,9 @@ public class MainCode extends OpMode {
         pusher1.setPosition(0.0);
         pusher2.setPosition(0.3);
 
-        // start motors
         flyWheel1.setPower(1.0);
         flyWheel2.setPower(1.0);
+
         intake.setPower(1.0);
 
         // AprilTag
@@ -140,74 +194,104 @@ public class MainCode extends OpMode {
 
     @Override
     public void loop() {
-        // Edge detection
-        boolean aPressed  = gamepad1.a && !prevA;
-        boolean yPressed  = gamepad1.y && !prevY;
-        boolean xPressed  = gamepad1.x && !prevX;
-        boolean lbPressed = gamepad1.left_bumper && !prevLB;
 
-        // Toggles
-        if (aPressed) wheelsOn = !wheelsOn;
-        if (yPressed) intakeOn = !intakeOn;
-        if (xPressed) wheelWait.reset();
-        if (lbPressed) maxPower = (maxPower == 0.5) ? 1.0 : 0.5;
+        if (gamepad1.aWasPressed()) {
+            wheelsOn = !wheelsOn;
+        }
 
-        // Flywheels/intake power based on toggles
-        flyWheel1.setPower(wheelsOn ? 1.0 : 0.0);
-        flyWheel2.setPower(wheelsOn ? 1.0 : 0.0);
-        intake.setPower(intakeOn ? 1.0 : 0.0);
+        if (gamepad1.yWasPressed()) {
+            intakeOn = !intakeOn;
+        }
 
-        // Timed servo actions
-        double t = wheelWait.milliseconds();
-        pusher1.setPosition((t >= 0 && t < 500) ? 0.45 : 0.0);
-        pusher2.setPosition((t >= 175 && t < 500) ? 0.05 : 0.3);
+        if (wheelsOn) {
+            flyWheel1.setPower(1.0);
+            flyWheel2.setPower(1.0);
+        } else {
+            flyWheel1.setPower(0.0);
+            flyWheel2.setPower(0.0);
+        }
 
-        // Drive (robot-centric here; use driveFieldRelative if desired)
-        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x * 0.4);
+        if (intakeOn) {
+            intake.setPower(1.0);
+        } else {
+            intake.setPower(0.0);
+        }
+
+        if (gamepad1.xWasPressed()) {
+            wheelWait.reset();
+        }
+
+        if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
+            pusher1.setPosition(0.45);
+        } else {
+            pusher1.setPosition(0.0);
+        }
+        if (wheelWait.milliseconds() >= 175 && wheelWait.milliseconds() < 500) {
+            pusher2.setPosition(0.05);
+        } else {
+            pusher2.setPosition(0.3);
+        }
+
+        if (gamepad1.left_bumper) {
+            if (maxPower == 0.5) {
+                maxPower = 1.0;
+            } else {
+                maxPower = 0.5;
+            }
+
+        }
+        // If you press the left bumper, you get a drive from the point of view of the robot
+        // (much like driving an RC vehicle)
+        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
 
         // AprilTag telemetry
         getAprilTag();
         telemetry.update();
-
-        // Update previous button states
-        prevA = gamepad1.a;
-        prevY = gamepad1.y;
-        prevX = gamepad1.x;
-        prevLB = gamepad1.left_bumper;
     }
 
-    // Field-relative helper (unused by default)
+    // This routine drives the robot field relative
     private void driveFieldRelative(double forward, double right, double rotate) {
+        // First, convert direction being asked to drive to polar coordinates
         double theta = Math.atan2(forward, right);
         double r = Math.hypot(right, forward);
 
+        // Second, rotate angle by the angle the robot is pointing
         theta = AngleUnit.normalizeRadians(theta -
                 imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
 
+        // Third, convert back to cartesian
         double newForward = r * Math.sin(theta);
         double newRight = r * Math.cos(theta);
 
+        // Finally, call the drive method with robot relative forward and right amounts
         drive(newForward, newRight, rotate);
     }
 
-    // Mecanum mixer
+    // Thanks to FTC16072 for sharing this code!!
     public void drive(double forward, double right, double rotate) {
-        double frontLeftPower  = forward + right + rotate;
+        // This calculates the power needed for each wheel based on the amount of forward,
+        // strafe right, and rotate
+        double frontLeftPower = forward + right + rotate;
         double frontRightPower = forward - right - rotate;
-        double backRightPower  = forward + right - rotate;
-        double backLeftPower   = forward - right + rotate;
+        double backRightPower = forward + right - rotate;
+        double backLeftPower = forward - right + rotate;
 
-        double scale = Math.max(1.0, Math.max(Math.abs(frontLeftPower),
-                Math.max(Math.abs(frontRightPower),
-                        Math.max(Math.abs(backRightPower), Math.abs(backLeftPower)))));
+        // This is needed to make sure we don't pass > 1.0 to any wheel
+        // It allows us to keep all of the motors in proportion to what they should
+        // be and not get clipped
+        maxPower = Math.max(maxPower, Math.abs(frontLeftPower));
+        maxPower = Math.max(maxPower, Math.abs(frontRightPower));
+        maxPower = Math.max(maxPower, Math.abs(backRightPower));
+        maxPower = Math.max(maxPower, Math.abs(backLeftPower));
 
-        frontLeftDrive.setPower (maxSpeed * (frontLeftPower  / scale));
-        frontRightDrive.setPower(maxSpeed * (frontRightPower / scale));
-        backLeftDrive.setPower  (maxSpeed * (backLeftPower   / scale));
-        backRightDrive.setPower (maxSpeed * (backRightPower  / scale));
+        // We multiply by maxSpeed so that it can be set lower for outreaches
+        // When a young child is driving the robot, we may not want to allow full
+        // speed.
+        frontLeftDrive.setPower(maxSpeed * (frontLeftPower / maxPower));
+        frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
+        backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
+        backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
     }
-
-    // ---- APRILTAG SETUP & TELEMETRY (now INSIDE the class) ----
 
     private void initAprilTag() {
         aprilTag = new AprilTagProcessor.Builder()
