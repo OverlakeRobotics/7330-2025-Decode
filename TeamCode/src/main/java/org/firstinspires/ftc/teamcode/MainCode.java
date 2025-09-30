@@ -115,6 +115,9 @@ public class MainCode extends OpMode {
     private final YawPitchRollAngles cameraOrientation =
             new YawPitchRollAngles(AngleUnit.DEGREES, 0, -90, 0, 0);
 
+    // This declares the IMU needed to get the current direction the robot is facing
+    IMU imu;
+
     double maxPower = 1.0;
     double maxSpeed = 1.0;  // make this slower for outreaches
 
@@ -187,9 +190,6 @@ public class MainCode extends OpMode {
         flyWheel2.setPower(1.0);
 
         intake.setPower(1.0);
-
-        // AprilTag
-        initAprilTag();
     }
 
     @Override
