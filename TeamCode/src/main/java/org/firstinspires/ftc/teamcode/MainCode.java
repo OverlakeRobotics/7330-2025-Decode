@@ -39,17 +39,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
-// AprilTag / VisionPortal
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Position;
-import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
-import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-
-import java.util.List;
 
 /*
  * This OpMode illustrates how to program your robot to drive field relative.  This means
@@ -93,30 +82,7 @@ public class MainCode extends OpMode {
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
 
-    // AprilTag / Vision
-    private static final boolean USE_WEBCAM = true;
-    private AprilTagProcessor aprilTag;
-    private VisionPortal visionPortal;
-
-    private int motifID = -1;
-    private boolean isMotif(int id) {
-        return id == 21 || id == 22 || id == 23;
-    }
-    private String motifName(int id) {
-        switch (id) {
-            case 21: return "GPP";
-            case 22: return "PGP";
-            case 23: return "PPG";
-            default: return "NONE";
-        }
-    }
-
-    private final Position cameraPosition = new Position(DistanceUnit.INCH, 0, 0, 0, 0);
-    private final YawPitchRollAngles cameraOrientation =
-            new YawPitchRollAngles(AngleUnit.DEGREES, 0, -90, 0, 0);
-
-    // This declares the IMU needed to get the current direction the robot is facing
-    IMU imu;
+    private AprilTag april;
 
     double maxPower = 1.0;
     double maxSpeed = 1.0;  // make this slower for outreaches
@@ -190,18 +156,16 @@ public class MainCode extends OpMode {
         flyWheel2.setPower(1.0);
 
         intake.setPower(1.0);
+
+        april = new AprilTag(true, "Webcam 1");
+        april.init(hardwareMap);
     }
 
     @Override
     public void loop() {
+        if (gamepad1.aWasPressed()) { wheelsOn = !wheelsOn; }
 
-        if (gamepad1.aWasPressed()) {
-            wheelsOn = !wheelsOn;
-        }
-
-        if (gamepad1.yWasPressed()) {
-            intakeOn = !intakeOn;
-        }
+        if (gamepad1.yWasPressed()) { intakeOn = !intakeOn; }
 
         if (wheelsOn) {
             flyWheel1.setPower(1.0);
@@ -217,9 +181,7 @@ public class MainCode extends OpMode {
             intake.setPower(0.0);
         }
 
-        if (gamepad1.xWasPressed()) {
-            wheelWait.reset();
-        }
+        if (gamepad1.xWasPressed()) { wheelWait.reset(); }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
             pusher1.setPosition(0.45);
@@ -245,7 +207,7 @@ public class MainCode extends OpMode {
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
 
         // AprilTag telemetry
-        getAprilTag();
+        april.updateTelemetry(telemetry);
         telemetry.update();
     }
 
@@ -293,58 +255,9 @@ public class MainCode extends OpMode {
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
     }
 
-    private void initAprilTag() {
-        aprilTag = new AprilTagProcessor.Builder()
-                .setCameraPose(cameraPosition, cameraOrientation)
-                .build();
-
-        VisionPortal.Builder builder = new VisionPortal.Builder();
-        if (USE_WEBCAM) {
-            builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
-        } else {
-            builder.setCamera(BuiltinCameraDirection.BACK);
-        }
-        builder.addProcessor(aprilTag);
-        visionPortal = builder.build();
-    }
-
-    private void getAprilTag() {
-        if (aprilTag == null) return;
-
-        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-        telemetry.addData("# AprilTags Detected", currentDetections.size());
-
-        for (AprilTagDetection detection : currentDetections) {
-            if (detection.metadata != null && detection.robotPose != null && !isMotif(detection.id)) {
-                telemetry.addLine(String.format("ID %d: %s", detection.id, detection.metadata.name));
-                telemetry.addLine(String.format("XYZ (in): %.1f, %.1f, %.1f",
-                        detection.robotPose.getPosition().x,
-                        detection.robotPose.getPosition().y,
-                        detection.robotPose.getPosition().z));
-                telemetry.addLine(String.format("Yaw/Pitch/Roll (deg): %.1f, %.1f, %.1f",
-                        detection.robotPose.getOrientation().getYaw(AngleUnit.DEGREES),
-                        detection.robotPose.getOrientation().getPitch(AngleUnit.DEGREES),
-                        detection.robotPose.getOrientation().getRoll(AngleUnit.DEGREES)));
-            } else {
-                telemetry.addLine(String.format("ID %d: (no metadata/pose)", detection.id));
-            }
-
-            if (motifID == -1 && isMotif(detection.id)) {
-                switch (detection.id) {
-                    case 21: motifID = 21; break;
-                    case 22: motifID = 22; break;
-                    case 23: motifID = 23; break;
-                }
-            }
-        }
-        telemetry.addLine("Motif ID: " + motifID + " (" + motifName(motifID) + ")");
-    }
 
     @Override
     public void stop() {
-        if (visionPortal != null) {
-            visionPortal.close();
-            visionPortal = null;
-        }
+        if (april != null) april.close();
     }
 }
