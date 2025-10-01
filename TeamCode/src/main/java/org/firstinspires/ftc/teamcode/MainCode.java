@@ -29,6 +29,7 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -38,6 +39,19 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+
+import com.qualcomm.robotcore.util.Range;
+
+import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.ExposureControl;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.GainControl;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /*
  * This OpMode illustrates how to program your robot to drive field relative.  This means
@@ -54,6 +68,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  *
  */
 @TeleOp(name = "Main TeleOp", group = "Robot")
+
 public class MainCode extends OpMode {
     // This declares the four motors needed
     DcMotor frontLeftDrive;
@@ -69,14 +84,15 @@ public class MainCode extends OpMode {
     //servo declaration
     Servo pusher1;
     Servo pusher2;
+    Servo angler1;
+    Servo angler2;
+
 
     private static final double SERVO1_POS_A = 0.0;
     private static final double SERVO1_POS_B = -0.5;
     private static final double SERVO2_POS_A = 1.0;
     private static final double SERVO2_POS_B = 0.5;
 
-    boolean servo1Toggle = false;
-    boolean servo2Toggle = false;
 
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
@@ -91,6 +107,14 @@ public class MainCode extends OpMode {
     boolean intakeOn = true;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
+    ElapsedTime anglerWait = new ElapsedTime(0);
+
+    private static final boolean USE_WEBCAM = true;  // Set true to use a webcam, or false for a phone camera
+    private static final int DESIRED_TAG_ID = -1;     // Choose the tag you want to approach or set to -1 for ANY tag.
+    private VisionPortal visionPortal;               // Used to manage the video source.
+    private AprilTagProcessor aprilTag;              // Used for managing the AprilTag detection process.
+    private AprilTagDetection desiredTag = null;
+    boolean targetFound = false;
 
     @Override
     public void init() {
@@ -120,11 +144,6 @@ public class MainCode extends OpMode {
         backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        flyWheel1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        flyWheel2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
-        intake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
         frontLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -145,15 +164,25 @@ public class MainCode extends OpMode {
         pusher1 = hardwareMap.get(Servo.class, "pusher1");
         pusher2 = hardwareMap.get(Servo.class, "pusher2");
 
+        angler1 = hardwareMap.get(Servo.class, "angler1");
+        angler2 = hardwareMap.get(Servo.class, "angler2");
+
         // Start positions
-        pusher1.setPosition(0.0);
+        pusher1.setPosition(0.1);
         pusher2.setPosition(0.3);
+        angler1.setPosition(0.0);
+        angler2.setPosition(0.0);
 
-        flyWheel1.setPower(1.0);
-        flyWheel2.setPower(1.0);
+        flyWheel1.setPower(0.2);
+        flyWheel2.setPower(0.2);
 
-        intake.setPower(1.0);
-    }
+        intake.setPower(0.5);
+
+        initAprilTag();
+
+        if (USE_WEBCAM)
+            setManualExposure(6, 250);
+        }
 
     @Override
     public void loop() {
@@ -162,20 +191,20 @@ public class MainCode extends OpMode {
             wheelsOn = !wheelsOn;
         }
 
-        if (gamepad1.yWasPressed()) {
+        if (gamepad1.bWasPressed()) {
             intakeOn = !intakeOn;
         }
 
         if (wheelsOn) {
-            flyWheel1.setPower(1.0);
-            flyWheel2.setPower(1.0);
+            flyWheel1.setPower(0.2);
+            flyWheel2.setPower(0.2);
         } else {
             flyWheel1.setPower(0.0);
             flyWheel2.setPower(0.0);
         }
 
         if (intakeOn) {
-            intake.setPower(1.0);
+            intake.setPower(0.5);
         } else {
             intake.setPower(0.0);
         }
@@ -185,14 +214,25 @@ public class MainCode extends OpMode {
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
-            pusher1.setPosition(0.45);
+            pusher1.setPosition(1.0);
         } else {
-            pusher1.setPosition(0.0);
+            pusher1.setPosition(0.1);
         }
-        if (wheelWait.milliseconds() >= 175 && wheelWait.milliseconds() < 500) {
-            pusher2.setPosition(0.05);
+        if (wheelWait.milliseconds() >= 300 && wheelWait.milliseconds() < 500) {
+            pusher2.setPosition(0.1);
         } else {
             pusher2.setPosition(0.3);
+        }
+
+        if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 1000) {
+            angler1.setPosition(0.3);
+        } else {
+            angler1.setPosition(0.0);
+        }
+        if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 1000) {
+            angler2.setPosition(0.3);
+        } else {
+            angler2.setPosition(0.0);
         }
 
         if (gamepad1.left_bumper) {
@@ -206,6 +246,39 @@ public class MainCode extends OpMode {
         // If you press the left bumper, you get a drive from the point of view of the robot
         // (much like driving an RC vehicle)
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
+
+        targetFound = false;
+        desiredTag  = null;
+
+        // Step through the list of detected tags and look for a matching tag
+        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
+        for (AprilTagDetection detection : currentDetections) {
+            // Look to see if we have size info on this tag.
+            if (detection.metadata != null) {
+                //  Check to see if we want to track towards this tag.
+                if ((DESIRED_TAG_ID < 0) || (detection.id == DESIRED_TAG_ID)) {
+                    // Yes, we want to use this tag.
+                    targetFound = true;
+                    desiredTag = detection;
+                    break;  // don't look any further.
+                } else {
+                    // This tag is in the library, but we do not want to track it right now.
+                    telemetry.addData("Skipping", "Tag ID %d is not desired", detection.id);
+                }
+            } else {
+                // This tag is NOT in the library, so we don't have enough information to track to it.
+                telemetry.addData("Unknown", "Tag ID %d is not in TagLibrary", detection.id);
+            }
+        }
+
+        // If Left Bumper is being pressed, AND we have found the desired target, Drive to target Automatically .
+        if (targetFound) {
+            telemetry.addData("Tag Data", desiredTag.id + " " + desiredTag.metadata.name);
+            telemetry.addData("XYZ", Math.round(desiredTag.ftcPose.x) + " " + Math.round(desiredTag.ftcPose.y) + " " + Math.round(desiredTag.ftcPose.z));
+            telemetry.addData("Pitch Roll Yaw (deg)", Math.round(desiredTag.ftcPose.pitch) + " " + Math.round(desiredTag.ftcPose.roll) + " " + Math.round(desiredTag.ftcPose.yaw));
+            telemetry.addData("RBE (inch, deg, deg)", Math.round(desiredTag.ftcPose.range) + " " + Math.round(desiredTag.ftcPose.bearing) + " " + Math.round(desiredTag.ftcPose.elevation));
+        }
+        telemetry.update();
 
     }
 
@@ -236,20 +309,61 @@ public class MainCode extends OpMode {
         double backRightPower = forward + right - rotate;
         double backLeftPower = forward - right + rotate;
 
-        // This is needed to make sure we don't pass > 1.0 to any wheel
-        // It allows us to keep all of the motors in proportion to what they should
-        // be and not get clipped
         maxPower = Math.max(maxPower, Math.abs(frontLeftPower));
         maxPower = Math.max(maxPower, Math.abs(frontRightPower));
         maxPower = Math.max(maxPower, Math.abs(backRightPower));
         maxPower = Math.max(maxPower, Math.abs(backLeftPower));
 
-        // We multiply by maxSpeed so that it can be set lower for outreaches
-        // When a young child is driving the robot, we may not want to allow full
-        // speed.
         frontLeftDrive.setPower(maxSpeed * (frontLeftPower / maxPower));
         frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
         backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
+    }
+
+    private void initAprilTag() {
+        // Create the AprilTag processor by using a builder.
+        aprilTag = new AprilTagProcessor.Builder().build();
+
+        // Adjust Image Decimation to trade-off detection-range for detection-rate.
+        // e.g. Some typical detection data using a Logitech C920 WebCam
+        // Decimation = 1 ..  Detect 2" Tag from 10 feet away at 10 Frames per second
+        // Decimation = 2 ..  Detect 2" Tag from 6  feet away at 22 Frames per second
+        // Decimation = 3 ..  Detect 2" Tag from 4  feet away at 30 Frames Per Second
+        // Decimation = 3 ..  Detect 5" Tag from 10 feet away at 30 Frames Per Second
+        // Note: Decimation can be changed on-the-fly to adapt during a match.
+        aprilTag.setDecimation(1);
+
+        // Create the vision portal by using a builder.
+        if (USE_WEBCAM) {
+            visionPortal = new VisionPortal.Builder()
+                    .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+                    .addProcessor(aprilTag)
+                    .build();
+        } else {
+            visionPortal = new VisionPortal.Builder()
+                    .setCamera(BuiltinCameraDirection.BACK)
+                    .addProcessor(aprilTag)
+                    .build();
+        }
+    }
+
+    /*
+     Manually set the camera gain and exposure.
+     This can only be called AFTER calling initAprilTag(), and only works for Webcams;
+    */
+    private void    setManualExposure(int exposureMS, int gain) {
+        // Wait for the camera to be open, then use the controls
+
+        if (visionPortal == null) {
+            return;
+        }
+
+        // Make sure camera is streaming before we try to set the exposure controls
+        if (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
+            telemetry.addData("Camera", "Waiting");
+            telemetry.update();
+            telemetry.addData("Camera", "Ready");
+            telemetry.update();
+        }
     }
 }
