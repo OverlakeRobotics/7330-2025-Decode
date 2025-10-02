@@ -83,7 +83,6 @@ public class MainCode extends OpMode {
 
     //servo declaration
     Servo pusher1;
-    Servo pusher2;
     Servo angler1;
     Servo angler2;
 
@@ -103,7 +102,7 @@ public class MainCode extends OpMode {
     double targetHeading = 0.0;
     boolean holdingHeading = false;
 
-    boolean wheelsOn = true;
+    boolean wheelsOn = false;
     boolean intakeOn = true;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
@@ -149,6 +148,9 @@ public class MainCode extends OpMode {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+        flyWheel1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        flyWheel2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
         imu = hardwareMap.get(IMU.class, "imu");
         // This needs to be changed to match the orientation on your robot
         RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
@@ -162,19 +164,17 @@ public class MainCode extends OpMode {
 
         // Servos
         pusher1 = hardwareMap.get(Servo.class, "pusher1");
-        pusher2 = hardwareMap.get(Servo.class, "pusher2");
 
         angler1 = hardwareMap.get(Servo.class, "angler1");
         angler2 = hardwareMap.get(Servo.class, "angler2");
 
         // Start positions
-        pusher1.setPosition(0.1);
-        pusher2.setPosition(0.3);
-        angler1.setPosition(0.0);
-        angler2.setPosition(0.0);
+        pusher1.setPosition(0.5);
+        angler1.setPosition(0.25);
+        angler2.setPosition(0.45);
 
-        flyWheel1.setPower(0.2);
-        flyWheel2.setPower(0.2);
+        flyWheel1.setPower(0.0);
+        flyWheel2.setPower(0.0);
 
         intake.setPower(0.5);
 
@@ -196,8 +196,8 @@ public class MainCode extends OpMode {
         }
 
         if (wheelsOn) {
-            flyWheel1.setPower(0.2);
-            flyWheel2.setPower(0.2);
+            flyWheel1.setPower(0.3);
+            flyWheel2.setPower(0.3);
         } else {
             flyWheel1.setPower(0.0);
             flyWheel2.setPower(0.0);
@@ -216,23 +216,18 @@ public class MainCode extends OpMode {
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
             pusher1.setPosition(1.0);
         } else {
-            pusher1.setPosition(0.1);
-        }
-        if (wheelWait.milliseconds() >= 300 && wheelWait.milliseconds() < 500) {
-            pusher2.setPosition(0.1);
-        } else {
-            pusher2.setPosition(0.3);
+            pusher1.setPosition(0.5);
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 1000) {
-            angler1.setPosition(0.3);
+            angler1.setPosition(0.65);
         } else {
-            angler1.setPosition(0.0);
+            angler1.setPosition(0.25);
         }
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 1000) {
-            angler2.setPosition(0.3);
+            angler2.setPosition(0.05);
         } else {
-            angler2.setPosition(0.0);
+            angler2.setPosition(0.45);
         }
 
         if (gamepad1.left_bumper) {
