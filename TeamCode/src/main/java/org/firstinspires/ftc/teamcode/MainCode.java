@@ -115,6 +115,13 @@ public class MainCode extends OpMode {
     private AprilTagDetection desiredTag = null;
     boolean targetFound = false;
 
+    double angler1Pos = 0.25;
+    double angler2Pos = 0.45;
+
+    double distance = 0;
+
+    double flyWheelPower = 1.0;
+
     @Override
     public void init() {
         frontLeftDrive = hardwareMap.get(DcMotor.class, "front_left_drive");
@@ -169,9 +176,9 @@ public class MainCode extends OpMode {
         angler2 = hardwareMap.get(Servo.class, "angler2");
 
         // Start positions
-        pusher1.setPosition(0.5);
-        angler1.setPosition(0.25);
-        angler2.setPosition(0.45);
+        pusher1.setPosition(0.3);
+        angler1.setPosition(angler1Pos);
+        angler2.setPosition(angler2Pos);
 
         flyWheel1.setPower(0.0);
         flyWheel2.setPower(0.0);
@@ -196,8 +203,8 @@ public class MainCode extends OpMode {
         }
 
         if (wheelsOn) {
-            flyWheel1.setPower(0.3);
-            flyWheel2.setPower(0.3);
+            flyWheel1.setPower(flyWheelPower);
+            flyWheel2.setPower(flyWheelPower);
         } else {
             flyWheel1.setPower(0.0);
             flyWheel2.setPower(0.0);
@@ -214,20 +221,27 @@ public class MainCode extends OpMode {
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
-            pusher1.setPosition(1.0);
+            pusher1.setPosition(0.7);
         } else {
-            pusher1.setPosition(0.5);
+            pusher1.setPosition(0.3);
         }
 
-        if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 1000) {
-            angler1.setPosition(0.65);
-        } else {
-            angler1.setPosition(0.25);
+        telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
+        telemetry.addData("Flywheel RPM", Math.round(flyWheelPower * 6000));
+
+        if (gamepad1.dpadDownWasPressed()) {
+            if (flyWheelPower <= 0.05) {
+                flyWheelPower = 0.0;
+            } else {
+                flyWheelPower -= 0.1;
+            }
         }
-        if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 1000) {
-            angler2.setPosition(0.05);
-        } else {
-            angler2.setPosition(0.45);
+        if (gamepad1.dpadUpWasPressed()) {
+            if (flyWheelPower >= 0.95) {
+                flyWheelPower = 1.0;
+            } else {
+                flyWheelPower += 0.1;
+            }
         }
 
         if (gamepad1.left_bumper) {
@@ -268,6 +282,7 @@ public class MainCode extends OpMode {
 
         // If Left Bumper is being pressed, AND we have found the desired target, Drive to target Automatically .
         if (targetFound) {
+            distance = desiredTag.ftcPose.range;
             telemetry.addData("Tag Data", desiredTag.id + " " + desiredTag.metadata.name);
             telemetry.addData("XYZ", Math.round(desiredTag.ftcPose.x) + " " + Math.round(desiredTag.ftcPose.y) + " " + Math.round(desiredTag.ftcPose.z));
             telemetry.addData("Pitch Roll Yaw (deg)", Math.round(desiredTag.ftcPose.pitch) + " " + Math.round(desiredTag.ftcPose.roll) + " " + Math.round(desiredTag.ftcPose.yaw));
