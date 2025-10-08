@@ -103,7 +103,7 @@ public class MainCode extends OpMode {
     boolean holdingHeading = false;
 
     boolean wheelsOn = false;
-    boolean intakeOn = true;
+    boolean intakeOn = false;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
     ElapsedTime anglerWait = new ElapsedTime(0);
@@ -120,7 +120,8 @@ public class MainCode extends OpMode {
 
     double distance = 0;
 
-    double flyWheelPower = 1.0;
+    double flyWheelPower = 0.5;
+    double intakePower = 0.5;
 
     @Override
     public void init() {
@@ -176,14 +177,14 @@ public class MainCode extends OpMode {
         angler2 = hardwareMap.get(Servo.class, "angler2");
 
         // Start positions
-        pusher1.setPosition(0.3);
+        pusher1.setPosition(0.6);
         angler1.setPosition(angler1Pos);
         angler2.setPosition(angler2Pos);
 
         flyWheel1.setPower(0.0);
         flyWheel2.setPower(0.0);
 
-        intake.setPower(0.5);
+        intake.setPower(0.0);
 
         initAprilTag();
 
@@ -211,7 +212,7 @@ public class MainCode extends OpMode {
         }
 
         if (intakeOn) {
-            intake.setPower(0.5);
+            intake.setPower(intakePower);
         } else {
             intake.setPower(0.0);
         }
@@ -221,13 +222,15 @@ public class MainCode extends OpMode {
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
-            pusher1.setPosition(0.7);
+            pusher1.setPosition(1.0);
         } else {
-            pusher1.setPosition(0.3);
+            pusher1.setPosition(0.6);
         }
 
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Flywheel RPM", Math.round(flyWheelPower * 6000));
+        telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
+        telemetry.addData("Intake RPM", Math.round(intakePower * 1150));
 
         if (gamepad1.dpadDownWasPressed()) {
             if (flyWheelPower <= 0.05) {
@@ -244,13 +247,19 @@ public class MainCode extends OpMode {
             }
         }
 
-        if (gamepad1.left_bumper) {
-            if (maxPower == 0.5) {
-                maxPower = 1.0;
+        if (gamepad1.dpadLeftWasPressed()) {
+            if (intakePower <= 0.05) {
+                intakePower = 0.0;
             } else {
-                maxPower = 0.5;
+                intakePower -= 0.1;
             }
-
+        }
+        if (gamepad1.dpadRightWasPressed()) {
+            if (intakePower >= 0.95) {
+                intakePower = 1.0;
+            } else {
+                intakePower += 0.1;
+            }
         }
         // If you press the left bumper, you get a drive from the point of view of the robot
         // (much like driving an RC vehicle)
