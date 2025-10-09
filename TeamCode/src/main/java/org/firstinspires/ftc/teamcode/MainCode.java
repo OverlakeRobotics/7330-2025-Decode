@@ -99,8 +99,27 @@ public class MainCode extends OpMode {
     double maxPower = 1.0;
     double maxSpeed = 1.0;  // make this slower for outreaches
 
+    // Adjust these numbers to suit your robot.
+    final double DESIRED_DISTANCE = 12.0; //  this is how close the camera should get to the target (inches)
+
+    //  Set the GAIN constants to control the relationship between the measured position error, and how much power is
+    //  applied to the drive motors to correct the error.
+    //  Drive = Error * Gain    Make these values smaller for smoother control, or larger for a more aggressive response.
+    final double SPEED_GAIN  =  0.02  ;   //  Forward Speed Control "Gain". e.g. Ramp up to 50% power at a 25 inch error.   (0.50 / 25.0)
+    final double STRAFE_GAIN =  0.015 ;   //  Strafe Speed Control "Gain".  e.g. Ramp up to 37% power at a 25 degree Yaw error.   (0.375 / 25.0)
+    final double TURN_GAIN   =  0.01  ;   //  Turn Control "Gain".  e.g. Ramp up to 25% power at a 25 degree error. (0.25 / 25.0)
+
+    final double MAX_AUTO_SPEED = 0.5;   //  Clip the approach speed to this max value (adjust for your robot)
+    final double MAX_AUTO_STRAFE= 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
+    final double MAX_AUTO_TURN  = 0.3;
+
     double targetHeading = 0.0;
     boolean holdingHeading = false;
+
+    boolean targetFound     = false;    // Set to true when an AprilTag target is detected
+    double  drive           = 0;        // Desired forward power/speed (-1 to +1)
+    double  strafe          = 0;        // Desired strafe power/speed (-1 to +1)
+    double  turn            = 0;        // Desired turning power/speed (-1 to +1)
 
     boolean wheelsOn = false;
     boolean intakeOn = false;
@@ -113,7 +132,6 @@ public class MainCode extends OpMode {
     private VisionPortal visionPortal;               // Used to manage the video source.
     private AprilTagProcessor aprilTag;              // Used for managing the AprilTag detection process.
     private AprilTagDetection desiredTag = null;
-    boolean targetFound = false;
 
     double angler1Pos = 0.25;
     double angler2Pos = 0.45;
@@ -227,11 +245,6 @@ public class MainCode extends OpMode {
             pusher1.setPosition(0.6);
         }
 
-        telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
-        telemetry.addData("Flywheel RPM", Math.round(flyWheelPower * 6000));
-        telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
-        telemetry.addData("Intake RPM", Math.round(intakePower * 1150));
-
         if (gamepad1.dpadDownWasPressed()) {
             if (flyWheelPower <= 0.05) {
                 flyWheelPower = 0.0;
@@ -261,10 +274,15 @@ public class MainCode extends OpMode {
                 intakePower += 0.1;
             }
         }
-        // If you press the left bumper, you get a drive from the point of view of the robot
-        // (much like driving an RC vehicle)
+
+        telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
+        telemetry.addData("Flywheel RPM", Math.round(flyWheelPower * 6000));
+        telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
+        telemetry.addData("Intake RPM", Math.round(intakePower * 1150));
+
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
 
+        //April Tags
         targetFound = false;
         desiredTag  = null;
 
@@ -289,15 +307,36 @@ public class MainCode extends OpMode {
             }
         }
 
-        // If Left Bumper is being pressed, AND we have found the desired target, Drive to target Automatically .
+        // Tell the driver what we see, and what to do.
         if (targetFound) {
-            distance = desiredTag.ftcPose.range;
-            telemetry.addData("Tag Data", desiredTag.id + " " + desiredTag.metadata.name);
-            telemetry.addData("XYZ", Math.round(desiredTag.ftcPose.x) + " " + Math.round(desiredTag.ftcPose.y) + " " + Math.round(desiredTag.ftcPose.z));
-            telemetry.addData("Pitch Roll Yaw (deg)", Math.round(desiredTag.ftcPose.pitch) + " " + Math.round(desiredTag.ftcPose.roll) + " " + Math.round(desiredTag.ftcPose.yaw));
-            telemetry.addData("RBE (inch, deg, deg)", Math.round(desiredTag.ftcPose.range) + " " + Math.round(desiredTag.ftcPose.bearing) + " " + Math.round(desiredTag.ftcPose.elevation));
+            telemetry.addData("\n>","HOLD Left-Bumper to Drive to Target\n");
+            telemetry.addData("Found", "ID %d (%s)", desiredTag.id, desiredTag.metadata.name);
+            telemetry.addData("Range",  "%5.1f inches", desiredTag.ftcPose.range);
+            telemetry.addData("Bearing","%3.0f degrees", desiredTag.ftcPose.bearing);
+            telemetry.addData("Yaw","%3.0f degrees", desiredTag.ftcPose.yaw);
+        } else {
+            telemetry.addData("\n>","Drive using joysticks to find valid target\n");
+        }
+
+        // If Left Bumper is being pressed, AND we have found the desired target, Drive to target Automatically .
+        if (gamepad1.left_bumper && targetFound) {
+
+            // Determine heading, range and Yaw (tag image rotation) error so we can use them to control the robot automatically.
+            double  rangeError      = (desiredTag.ftcPose.range - DESIRED_DISTANCE);
+            double  headingError    = desiredTag.ftcPose.bearing;
+            double  yawError        = desiredTag.ftcPose.yaw;
+
+            // Use the speed and turn "gains" to calculate how we want the robot to move.
+            drive  = Range.clip(rangeError * SPEED_GAIN, -MAX_AUTO_SPEED, MAX_AUTO_SPEED);
+            turn   = Range.clip(headingError * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN) ;
+            strafe = Range.clip(-yawError * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
+
+            telemetry.addData("Auto","Drive %5.2f, Strafe %5.2f, Turn %5.2f ", drive, strafe, turn);
         }
         telemetry.update();
+
+        // Apply desired axes motions to the drivetrain.
+        moveRobot(drive, strafe, turn);
 
     }
 
@@ -337,6 +376,58 @@ public class MainCode extends OpMode {
         frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
         backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
+    }
+
+    public void moveRobot(double x, double y, double yaw) {
+        // Calculate wheel powers.
+        double frontLeftPower    =  x - y - yaw;
+        double frontRightPower   =  x + y + yaw;
+        double backLeftPower     =  x + y - yaw;
+        double backRightPower    =  x - y + yaw;
+
+        // Normalize wheel powers to be less than 1.0
+        double max = Math.max(Math.abs(frontLeftPower), Math.abs(frontRightPower));
+        max = Math.max(max, Math.abs(backLeftPower));
+        max = Math.max(max, Math.abs(backRightPower));
+
+        if (max > 1.0) {
+            frontLeftPower /= max;
+            frontRightPower /= max;
+            backLeftPower /= max;
+            backRightPower /= max;
+        }
+
+        // Send powers to the wheels.
+        frontLeftDrive.setPower(frontLeftPower);
+        frontRightDrive.setPower(frontRightPower);
+        backLeftDrive.setPower(backLeftPower);
+        backRightDrive.setPower(backRightPower);
+    }
+
+    public void angleToHoop(double x, double y, double yaw) {
+        // Calculate wheel powers.
+        double frontLeftPower    =  x - y - yaw;
+        double frontRightPower   =  x + y + yaw;
+        double backLeftPower     =  x + y - yaw;
+        double backRightPower    =  x - y + yaw;
+
+        // Normalize wheel powers to be less than 1.0
+        double max = Math.max(Math.abs(frontLeftPower), Math.abs(frontRightPower));
+        max = Math.max(max, Math.abs(backLeftPower));
+        max = Math.max(max, Math.abs(backRightPower));
+
+        if (max > 1.0) {
+            frontLeftPower /= max;
+            frontRightPower /= max;
+            backLeftPower /= max;
+            backRightPower /= max;
+        }
+
+        // Send powers to the wheels.
+        frontLeftDrive.setPower(frontLeftPower);
+        frontRightDrive.setPower(frontRightPower);
+        backLeftDrive.setPower(backLeftPower);
+        backRightDrive.setPower(backRightPower);
     }
 
     private void initAprilTag() {
