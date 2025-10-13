@@ -33,6 +33,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -76,8 +77,8 @@ public class MainCode extends OpMode {
     DcMotor backLeftDrive;
     DcMotor backRightDrive;
 
-    DcMotor flyWheel1;
-    DcMotor flyWheel2;
+    DcMotorEx flyWheel1;
+    DcMotorEx flyWheel2;
 
     DcMotor intake;
 
@@ -139,7 +140,7 @@ public class MainCode extends OpMode {
     double distance = 0;
 
     double flyWheelPower = 0.5;
-    double intakePower = 0.5;
+    double intakePower = 1.0;
 
     @Override
     public void init() {
@@ -148,8 +149,8 @@ public class MainCode extends OpMode {
         backLeftDrive = hardwareMap.get(DcMotor.class, "back_left_drive");
         backRightDrive = hardwareMap.get(DcMotor.class, "back_right_drive");
 
-        flyWheel1 = hardwareMap.get(DcMotor.class, "flywheel1");
-        flyWheel2 = hardwareMap.get(DcMotor.class, "flywheel2");
+        flyWheel1 = hardwareMap.get(DcMotorEx.class, "flywheel1");
+        flyWheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
 
         intake = hardwareMap.get(DcMotor.class, "intake");
 
@@ -199,8 +200,8 @@ public class MainCode extends OpMode {
         angler1.setPosition(angler1Pos);
         angler2.setPosition(angler2Pos);
 
-        flyWheel1.setPower(0.0);
-        flyWheel2.setPower(0.0);
+        flyWheel1.setVelocity(0.0);
+        flyWheel2.setVelocity(0.0);
 
         intake.setPower(0.0);
 
@@ -222,11 +223,11 @@ public class MainCode extends OpMode {
         }
 
         if (wheelsOn) {
-            flyWheel1.setPower(flyWheelPower);
-            flyWheel2.setPower(flyWheelPower);
+            flyWheel1.setVelocity(flyWheelPower * 6000 * 28 / 60);
+            flyWheel2.setVelocity(flyWheelPower * 6000 * 28 / 60);
         } else {
-            flyWheel1.setPower(0.0);
-            flyWheel2.setPower(0.0);
+            flyWheel1.setVelocity(0.0);
+            flyWheel2.setVelocity(0.0);
         }
 
         if (intakeOn) {
@@ -235,7 +236,7 @@ public class MainCode extends OpMode {
             intake.setPower(0.0);
         }
 
-        if (gamepad1.xWasPressed()) {
+        if (gamepad1.xWasPressed() && flyWheel1.getVelocity() >= flyWheelPower*2380*0.90 && flyWheel2.getVelocity() >= flyWheelPower*2380*0.90) {
             wheelWait.reset();
         }
 
@@ -279,6 +280,7 @@ public class MainCode extends OpMode {
         telemetry.addData("Flywheel RPM", Math.round(flyWheelPower * 6000));
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
         telemetry.addData("Intake RPM", Math.round(intakePower * 1150));
+        telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
 
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
 
@@ -315,7 +317,7 @@ public class MainCode extends OpMode {
             telemetry.addData("Bearing","%3.0f degrees", desiredTag.ftcPose.bearing);
             telemetry.addData("Yaw","%3.0f degrees", desiredTag.ftcPose.yaw);
         } else {
-            telemetry.addData("\n>","Drive using joysticks to find valid target\n");
+            telemetry.addData("No tags in sight","Move around to find one");
         }
 
         // If Left Bumper is being pressed, AND we have found the desired target, Drive to target Automatically .
@@ -461,7 +463,7 @@ public class MainCode extends OpMode {
      Manually set the camera gain and exposure.
      This can only be called AFTER calling initAprilTag(), and only works for Webcams;
     */
-    private void    setManualExposure(int exposureMS, int gain) {
+    private void setManualExposure(int exposureMS, int gain) {
         // Wait for the camera to be open, then use the controls
 
         if (visionPortal == null) {
