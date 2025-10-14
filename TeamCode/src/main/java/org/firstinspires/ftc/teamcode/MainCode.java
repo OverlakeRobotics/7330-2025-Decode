@@ -203,6 +203,9 @@ public class MainCode extends OpMode {
         flyWheel1.setVelocity(0.0);
         flyWheel2.setVelocity(0.0);
 
+        telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
+
+
         intake.setPower(0.0);
 
         initAprilTag();
@@ -236,7 +239,7 @@ public class MainCode extends OpMode {
             intake.setPower(0.0);
         }
 
-        if (gamepad1.xWasPressed() && flyWheel1.getVelocity() >= flyWheelPower*2380*0.90 && flyWheel2.getVelocity() >= flyWheelPower*2380*0.90) {
+        if (gamepad1.xWasPressed() && flyWheel1.getVelocity() >= flyWheelPower*2800*0.90 && flyWheel2.getVelocity() >= flyWheelPower*2800*0.90) {
             wheelWait.reset();
         }
 
@@ -281,6 +284,7 @@ public class MainCode extends OpMode {
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
         telemetry.addData("Intake RPM", Math.round(intakePower * 1150));
         telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
+        telemetry.addData("Required launch speed" , flyWheelPower*2800*0.90);
 
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
 
