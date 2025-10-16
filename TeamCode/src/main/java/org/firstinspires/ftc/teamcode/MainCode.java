@@ -309,7 +309,7 @@ public class MainCode extends OpMode {
 
         //tell the driver what tags are seen
         if (targetFound) {
-            telemetry.addData("\n>","Press Left-Bumper to Drive to Target\n");
+            telemetry.addData("Tag found", desiredTag.metadata.name,desiredTag.id, "Press Left-Bumper to Drive to Target\n");
             telemetry.addData("Found", "ID %d (%s)", desiredTag.id, desiredTag.metadata.name);
         } else {
             telemetry.addData("No tags","Move around to find sum");
@@ -318,17 +318,23 @@ public class MainCode extends OpMode {
 
         //AUTOAIM CODE
         //start angling to found tag
-        if (gamepad1.leftBumperWasPressed() && targetFound) {
+        if (gamepad1.leftBumperWasPressed()) {
             pointToTag = true;
         }
 
         //stop turning when its good
-        if (Range.clip(desiredTag.ftcPose.bearing * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN) <= 0.1) {
-            pointToTag = false;
+        if (desiredTag != null && targetFound) {
+            if (Math.abs(Range.clip(desiredTag.ftcPose.bearing * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN)) <= 0.1) {
+                pointToTag = false;
+            }
+        }
+
+        if (pointToTag && !targetFound) {
+            drive(0, 0, 0.5);
         }
 
         //If Left Bumper is being pressed, AND we have found the desired tag, turn to target automatically.
-        if (pointToTag) {
+        if (pointToTag && targetFound) {
 
             // Determine heading, range and Yaw (tag image rotation) error so we can use them to control the robot automatically.
             double  rangeError      = (desiredTag.ftcPose.range - DESIRED_DISTANCE);
@@ -341,12 +347,16 @@ public class MainCode extends OpMode {
             strafe = Range.clip(-yawError * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
 
             telemetry.addData("aiming...","Drive %5.2f, Strafe %5.2f, Turn %5.2f ", drive, strafe, turn);
+            if (desiredTag != null) {
+                angleToHoop(turn, strafe); //only pass in turn since we only want rotation and angle to hoop
+            }
 
-            angleToHoop(turn); //only pass in turn since we only want rotation and angle to hoop
         }
 
         //send power to motors at desired direction and speed
-        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
+        if (!pointToTag) {
+            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
+        }
 
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
@@ -396,7 +406,7 @@ public class MainCode extends OpMode {
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
     }
 
-    public void angleToHoop(double turn) {
+    public void angleToHoop(double turn, double strafe) {
         // turn is the correction value from headingError * TURN_GAIN
 
         // Clip so it doesn't spin too fast
@@ -426,7 +436,7 @@ public class MainCode extends OpMode {
         // Decimation = 3 ..  Detect 2" Tag from 4  feet away at 30 Frames Per Second
         // Decimation = 3 ..  Detect 5" Tag from 10 feet away at 30 Frames Per Second
         // Note: Decimation can be changed on-the-fly to adapt during a match.
-        aprilTag.setDecimation(1);
+        aprilTag.setDecimation(3);
 
         // Create the vision portal by using a builder.
         if (USE_WEBCAM) {
