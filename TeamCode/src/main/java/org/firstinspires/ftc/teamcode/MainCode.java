@@ -95,7 +95,6 @@ public class MainCode extends OpMode {
     private static final double SERVO2_POS_A = 1.0;
     private static final double SERVO2_POS_B = 0.5;
 
-
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
 
@@ -160,8 +159,8 @@ public class MainCode extends OpMode {
 
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
         flyWheel2.setDirection(DcMotor.Direction.REVERSE);
 
@@ -330,7 +329,7 @@ public class MainCode extends OpMode {
         }
 
         if (pointToTag && !targetFound) {
-            drive(0, 0, 0.5);
+            drive(0, 0, 0.2);
         }
 
         //If Left Bumper is being pressed, AND we have found the desired tag, turn to target automatically.
@@ -355,7 +354,7 @@ public class MainCode extends OpMode {
 
         //send power to motors at desired direction and speed
         if (!pointToTag) {
-            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*0.4);
+            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*-0.4);
         }
 
         //debug
@@ -436,7 +435,7 @@ public class MainCode extends OpMode {
         // Decimation = 3 ..  Detect 2" Tag from 4  feet away at 30 Frames Per Second
         // Decimation = 3 ..  Detect 5" Tag from 10 feet away at 30 Frames Per Second
         // Note: Decimation can be changed on-the-fly to adapt during a match.
-        aprilTag.setDecimation(3);
+        aprilTag.setDecimation(5);
 
         // Create the vision portal by using a builder.
         if (USE_WEBCAM) {
