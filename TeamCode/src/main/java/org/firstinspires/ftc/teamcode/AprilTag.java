@@ -18,7 +18,6 @@ import java.util.List;
 
 public class AprilTag {
     // AprilTag/Vision
-    private final boolean useWebcam;
     private final String webcamName;
     private AprilTagProcessor aprilTag;
     private VisionPortal visionPortal;
@@ -41,8 +40,7 @@ public class AprilTag {
     private final YawPitchRollAngles cameraOrientation =
             new YawPitchRollAngles(AngleUnit.DEGREES, 0, -90, 0, 0);
 
-    public AprilTag(boolean useWebcam, String webcamName) {
-        this.useWebcam = useWebcam;
+    public AprilTag(String webcamName) {
         this.webcamName = webcamName;
     }
 
@@ -52,11 +50,8 @@ public class AprilTag {
                 .build();
 
         VisionPortal.Builder builder = new VisionPortal.Builder();
-        if (useWebcam) {
-            builder.setCamera(hardwareMap.get(WebcamName.class, webcamName));
-        } else {
-            builder.setCamera(BuiltinCameraDirection.BACK);
-        }
+        builder.setCamera(hardwareMap.get(WebcamName.class, webcamName));
+
         builder.addProcessor(aprilTag);
         visionPortal = builder.build();
     }
