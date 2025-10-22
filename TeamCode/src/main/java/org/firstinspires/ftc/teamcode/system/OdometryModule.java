@@ -1,8 +1,11 @@
 // Interface for all odometry modules that get the robots position in some way.
 
 package org.firstinspires.ftc.teamcode.system;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
+@Disabled
 public interface OdometryModule {
     // Behavior: Gets the position of the robot according to last reading of the odometry sensor.
     //           The y value is forward from the starting position and the x value is to the right.

@@ -142,7 +142,8 @@ public class MainCode extends OpMode {
 
     double distance = 0;
 
-    double flyWheelPower = 0.5;
+    double flyWheelMaxSpeed = 1800;
+    double flyWheelPower = 0.3;
     double intakePower = 1.0;
 
     @Override
@@ -211,7 +212,7 @@ public class MainCode extends OpMode {
         telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
 
         //adjust PID coefficients for flywheel motors to make it spin up faster
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(15.0, 3.0, 0.0, 0.0);
+        PIDFCoefficients adjustedPID = new PIDFCoefficients(6.0, 3.0, 0.0, 0.0);
         flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
         initAprilTag();
@@ -226,10 +227,15 @@ public class MainCode extends OpMode {
         if (gamepad1.bWasPressed()) {
             intakeOn = !intakeOn;
         }
-        if (intakeOn) {
-            intake.setPower(intakePower);
+
+        if (gamepad1.y) {
+            intake.setPower(-1 * intakePower);
         } else {
-            intake.setPower(0.0);
+            if (intakeOn) {
+                intake.setPower(intakePower);
+            } else {
+                intake.setPower(0.0);
+            }
         }
 
         //flywheel on/off
@@ -237,15 +243,17 @@ public class MainCode extends OpMode {
             wheelsOn = !wheelsOn;
         }
         if (wheelsOn) {
-            flyWheel1.setVelocity(flyWheelPower * 6000 * 28 / 60);
-            flyWheel2.setVelocity(flyWheelPower * 6000 * 28 / 60);
+            flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+            flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         } else {
             flyWheel1.setVelocity(0.0);
             flyWheel2.setVelocity(0.0);
         }
 
         //shooting code
-        if (gamepad1.xWasPressed() && flyWheel1.getVelocity() >= flyWheelPower*2800*0.90 && flyWheel2.getVelocity() >= flyWheelPower*2800*0.90) {
+        if (gamepad1.rightBumperWasPressed() && flyWheel1.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.90
+                && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.90
+                && Math.abs(flyWheel1.getVelocity() - flyWheel2.getVelocity()) <= 20) {
             wheelWait.reset();
         }
 
@@ -359,11 +367,9 @@ public class MainCode extends OpMode {
 
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
-        telemetry.addData("Flywheel RPM", Math.round(flyWheelPower * 6000));
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
-        telemetry.addData("Intake RPM", Math.round(intakePower * 1150));
         telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
-        telemetry.addData("Required launch speed" , flyWheelPower*2800*0.90);
+        telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
         telemetry.update();
     }
 
