@@ -167,7 +167,9 @@ public class MainCode extends OpMode {
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
+        backRightDrive.setDirection(DcMotor.Direction.FORWARD);
 
 //        flyWheel2.setDirection(DcMotor.Direction.REVERSE);
 //
@@ -221,10 +223,10 @@ public class MainCode extends OpMode {
 //        PIDFCoefficients adjustedPID = new PIDFCoefficients(15.0, 3.0, 0.0, 0.0);
 //        flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
-        initAprilTag();
-
-        if (USE_WEBCAM)
-            setManualExposure(6, 250);
+//        initAprilTag();
+//
+//        if (USE_WEBCAM)
+//            setManualExposure(6, 250);
     }
 
     @Override
@@ -306,51 +308,51 @@ public class MainCode extends OpMode {
         }
         telemetry.addData("lock heading", holdingHeading);
 
-        //April Tags
-        targetFound = false;
-        desiredTag  = null;
-
-        // Step through the list of detected tags and look for a matching tag
-        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-        for (AprilTagDetection detection : currentDetections) {
-            //check tag validity
-            if (detection.metadata != null) {
-                //  Check to see if we want to track towards this tag.
-                if ((DESIRED_TAG_ID < 0) || (detection.id == DESIRED_TAG_ID)) {
-                    //found tag needed
-                    targetFound = true;
-                    desiredTag = detection;
-                    break;
-                }
-            }
-        }
-
-        //tell the driver what tags are seen
-        if (targetFound) {
-            error = desiredTag.ftcPose.bearing;
-            lockturn = error * kP;
-            telemetry.addData("XYZ", Math.round(desiredTag.ftcPose.x) + " " + Math.round(desiredTag.ftcPose.y) + " " + Math.round(desiredTag.ftcPose.z));
-            telemetry.addData("Rotation", lockturn);
-            telemetry.addData("bearing", desiredTag.ftcPose.bearing);
-            telemetry.addData("\n>","Press Left-Bumper to Drive to Target\n");
-            telemetry.addData("Found", "ID %d (%s)", desiredTag.id, desiredTag.metadata.name);
-        } else {
-            telemetry.addData("No tags","Move around to find sum");
-        }
-        telemetry.addData("kP", kP);
+//        //April Tags
+//        targetFound = false;
+//        desiredTag  = null;
+//
+//        // Step through the list of detected tags and look for a matching tag
+//        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
+//        for (AprilTagDetection detection : currentDetections) {
+//            //check tag validity
+//            if (detection.metadata != null) {
+//                //  Check to see if we want to track towards this tag.
+//                if ((DESIRED_TAG_ID < 0) || (detection.id == DESIRED_TAG_ID)) {
+//                    //found tag needed
+//                    targetFound = true;
+//                    desiredTag = detection;
+//                    break;
+//                }
+//            }
+//        }
+//
+//        //tell the driver what tags are seen
+//        if (targetFound) {
+//            error = desiredTag.ftcPose.bearing;
+//            lockturn = error * kP;
+//            telemetry.addData("XYZ", Math.round(desiredTag.ftcPose.x) + " " + Math.round(desiredTag.ftcPose.y) + " " + Math.round(desiredTag.ftcPose.z));
+//            telemetry.addData("Rotation", lockturn);
+//            telemetry.addData("bearing", desiredTag.ftcPose.bearing);
+//            telemetry.addData("\n>","Press Left-Bumper to Drive to Target\n");
+//            telemetry.addData("Found", "ID %d (%s)", desiredTag.id, desiredTag.metadata.name);
+//        } else {
+//            telemetry.addData("No tags","Move around to find sum");
+//        }
+//        telemetry.addData("kP", kP);
 
 //        AUTOAIM CODE
 //        start angling to found tag
-        if (gamepad1.leftBumperWasPressed() && targetFound) {
-            pointToTag = true;
-        }
-
-        //stop turning when its good
-        if (desiredTag != null && targetFound) {
-            if (Range.clip(desiredTag.ftcPose.bearing * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN) <= 0.1) {
-                pointToTag = false;
-            }
-        }
+//        if (gamepad1.leftBumperWasPressed() && targetFound) {
+//            pointToTag = true;
+//        }
+//
+//        //stop turning when its good
+//        if (desiredTag != null && targetFound) {
+//            if (Range.clip(desiredTag.ftcPose.bearing * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN) <= 0.1) {
+//                pointToTag = false;
+//            }
+//        }
 
         //send power to motors at desired direction and speed
         if (holdingHeading) {
@@ -388,54 +390,54 @@ public class MainCode extends OpMode {
         backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
 
-        Log.d("Drive", "FL: " + frontLeftPower + " FR: " + frontRightPower + " BL: " + backLeftPower + " BR: " + backRightPower);
+        Log.d("Drive", "FL: " + frontLeftDrive.getPower() + " FR: " + frontRightDrive.getPower() + " BL: " + backLeftDrive.getPower() + " BR: " + backRightDrive.getPower());
     }
 
-
-    private void initAprilTag() {
-        // Create the AprilTag processor by using a builder.
-        aprilTag = new AprilTagProcessor.Builder().build();
-
-        // Adjust Image Decimation to trade-off detection-range for detection-rate.
-        // e.g. Some typical detection data using a Logitech C920 WebCam
-        // Decimation = 1 ..  Detect 2" Tag from 10 feet away at 10 Frames per second
-        // Decimation = 2 ..  Detect 2" Tag from 6  feet away at 22 Frames per second
-        // Decimation = 3 ..  Detect 2" Tag from 4  feet away at 30 Frames Per Second
-        // Decimation = 3 ..  Detect 5" Tag from 10 feet away at 30 Frames Per Second
-        // Note: Decimation can be changed on-the-fly to adapt during a match.
-        aprilTag.setDecimation(1);
-
-        // Create the vision portal by using a builder.
-        if (USE_WEBCAM) {
-            visionPortal = new VisionPortal.Builder()
-                    .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
-                    .addProcessor(aprilTag)
-                    .build();
-        } else {
-            visionPortal = new VisionPortal.Builder()
-                    .setCamera(BuiltinCameraDirection.BACK)
-                    .addProcessor(aprilTag)
-                    .build();
-        }
-    }
-
-    /*
-     Manually set the camera gain and exposure.
-     This can only be called AFTER calling initAprilTag(), and only works for Webcams;
-    */
-    private void setManualExposure(int exposureMS, int gain) {
-        // Wait for the camera to be open, then use the controls
-
-        if (visionPortal == null) {
-            return;
-        }
-
-        // Make sure camera is streaming before we try to set the exposure controls
-        if (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
-            telemetry.addData("Camera", "Waiting");
-            telemetry.update();
-            telemetry.addData("Camera", "Ready");
-            telemetry.update();
-        }
-    }
+//
+//    private void initAprilTag() {
+//        // Create the AprilTag processor by using a builder.
+//        aprilTag = new AprilTagProcessor.Builder().build();
+//
+//        // Adjust Image Decimation to trade-off detection-range for detection-rate.
+//        // e.g. Some typical detection data using a Logitech C920 WebCam
+//        // Decimation = 1 ..  Detect 2" Tag from 10 feet away at 10 Frames per second
+//        // Decimation = 2 ..  Detect 2" Tag from 6  feet away at 22 Frames per second
+//        // Decimation = 3 ..  Detect 2" Tag from 4  feet away at 30 Frames Per Second
+//        // Decimation = 3 ..  Detect 5" Tag from 10 feet away at 30 Frames Per Second
+//        // Note: Decimation can be changed on-the-fly to adapt during a match.
+//        aprilTag.setDecimation(1);
+//
+//        // Create the vision portal by using a builder.
+//        if (USE_WEBCAM) {
+//            visionPortal = new VisionPortal.Builder()
+//                    .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+//                    .addProcessor(aprilTag)
+//                    .build();
+//        } else {
+//            visionPortal = new VisionPortal.Builder()
+//                    .setCamera(BuiltinCameraDirection.BACK)
+//                    .addProcessor(aprilTag)
+//                    .build();
+//        }
+//    }
+//
+//    /*
+//     Manually set the camera gain and exposure.
+//     This can only be called AFTER calling initAprilTag(), and only works for Webcams;
+//    */
+//    private void setManualExposure(int exposureMS, int gain) {
+//        // Wait for the camera to be open, then use the controls
+//
+//        if (visionPortal == null) {
+//            return;
+//        }
+//
+//        // Make sure camera is streaming before we try to set the exposure controls
+//        if (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
+//            telemetry.addData("Camera", "Waiting");
+//            telemetry.update();
+//            telemetry.addData("Camera", "Ready");
+//            telemetry.update();
+//        }
+//    }
 }
