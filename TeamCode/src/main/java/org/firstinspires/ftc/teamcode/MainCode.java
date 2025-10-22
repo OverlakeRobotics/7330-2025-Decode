@@ -28,6 +28,8 @@
  */
 package org.firstinspires.ftc.teamcode;
 
+import android.util.Log;
+
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -117,7 +119,7 @@ public class MainCode extends OpMode {
     final double MAX_AUTO_TURN  = 0.3;
 
     double targetHeading = 0.0;
-    boolean holdingHeading = false;
+    boolean holdingHeading = true;
 
     boolean targetFound     = false;    // Set to true when an AprilTag target is detected
     double  drive           = 0;        // Desired forward power/speed (-1 to +1)
@@ -165,7 +167,7 @@ public class MainCode extends OpMode {
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
 //        flyWheel2.setDirection(DcMotor.Direction.REVERSE);
 //
@@ -292,12 +294,17 @@ public class MainCode extends OpMode {
 //            }
 //        }
 
-        if (gamepad1.dpadUpWasPressed() || gamepad1.aWasPressed()) {
+        if (gamepad1.dpadUpWasPressed()) {
             kP += 0.001;
         }
         if (gamepad1.dpadDownWasPressed()) {
             kP -= 0.001;
         }
+
+        if (gamepad1.aWasPressed()) {
+            holdingHeading = !holdingHeading;
+        }
+        telemetry.addData("lock heading", holdingHeading);
 
         //April Tags
         targetFound = false;
@@ -345,26 +352,12 @@ public class MainCode extends OpMode {
             }
         }
 
-        //If Left Bumper is being pressed, AND we have found the desired tag, turn to target automatically.
-        if (pointToTag) {
-
-            // Determine heading, range and Yaw (tag image rotation) error so we can use them to control the robot automatically.
-            double  rangeError      = (desiredTag.ftcPose.range - DESIRED_DISTANCE);
-            double  headingError    = desiredTag.ftcPose.bearing;
-            double  yawError        = desiredTag.ftcPose.yaw;
-
-            // Use the speed and turn "gains" to calculate how we want the robot to move.
-            drive  = Range.clip(rangeError * SPEED_GAIN, -MAX_AUTO_SPEED, MAX_AUTO_SPEED);
-            turn   = Range.clip(headingError * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN) ;
-            strafe = Range.clip(-yawError * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
-
-            telemetry.addData("aiming...","Drive %5.2f, Strafe %5.2f, Turn %5.2f ", drive, strafe, turn);
-
-            angleToHoop(turn); //only pass in turn since we only want rotation and angle to hoop
-        }
-
         //send power to motors at desired direction and speed
-        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, lockturn);
+        if (holdingHeading) {
+            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, lockturn);
+        } else {
+            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        }
 
         //debug
 //        telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
@@ -374,24 +367,6 @@ public class MainCode extends OpMode {
 //        telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
 //        telemetry.addData("Required launch speed" , flyWheelPower*2800*0.90);
         telemetry.update();
-    }
-
-    // This routine drives the robot field relative
-    private void driveFieldRelative(double forward, double right, double rotate) {
-        // First, convert direction being asked to drive to polar coordinates
-        double theta = Math.atan2(forward, right);
-        double r = Math.hypot(right, forward);
-
-        // Second, rotate angle by the angle the robot is pointing
-        theta = AngleUnit.normalizeRadians(theta -
-                imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
-
-        // Third, convert back to cartesian
-        double newForward = r * Math.sin(theta);
-        double newRight = r * Math.cos(theta);
-
-        // Finally, call the drive method with robot relative forward and right amounts
-        drive(newForward, newRight, rotate);
     }
 
     // Thanks to FTC16072 for sharing this code!!
@@ -412,24 +387,8 @@ public class MainCode extends OpMode {
         frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
         backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
-    }
 
-    public void angleToHoop(double turn) {
-        // turn is the correction value from headingError * TURN_GAIN
-
-        // Clip so it doesn't spin too fast
-        turn = Range.clip(turn, -MAX_AUTO_TURN, MAX_AUTO_TURN);
-
-        // Apply only rotation (ignore forward/strafe)
-        double frontLeftPower  = -turn;
-        double backLeftPower   = -turn;
-        double frontRightPower =  turn;
-        double backRightPower  =  turn;
-
-        frontLeftDrive.setPower(frontLeftPower);
-        backLeftDrive.setPower(backLeftPower);
-        frontRightDrive.setPower(frontRightPower);
-        backRightDrive.setPower(backRightPower);
+        Log.d("Drive", "FL: " + frontLeftPower + " FR: " + frontRightPower + " BL: " + backLeftPower + " BR: " + backRightPower);
     }
 
 
