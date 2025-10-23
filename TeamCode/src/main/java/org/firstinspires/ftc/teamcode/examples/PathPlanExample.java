@@ -19,8 +19,8 @@ import java.util.Arrays;
 //@Config
 @Autonomous(name = "Path Planning Example", group = "Autonomous")
 public class PathPlanExample extends OpMode {
-    public double yOffset = -168.0; // mm
-    public double xOffset = -84.0; // mm
+    public double yOffset = -63; // mm
+    public double xOffset = 30; // mmx
 
     public static int velocity;
     public static double tolerance;
@@ -98,6 +98,8 @@ public class PathPlanExample extends OpMode {
             }
         }
         lastTime = runtime.seconds();
+        telemetry.addData("Robot Position", positions);
+        telemetry.update();
     }
 
     @Override

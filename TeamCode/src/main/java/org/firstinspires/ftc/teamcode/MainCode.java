@@ -28,6 +28,9 @@
  */
 package org.firstinspires.ftc.teamcode;
 
+import android.util.Log;
+
+import com.qualcomm.hardware.modernrobotics.ModernRoboticsI2cGyro;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -42,6 +45,10 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.drivers.GoBildaPinpointDriver;
+import org.firstinspires.ftc.teamcode.system.PathServer;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
@@ -89,6 +96,18 @@ public class MainCode extends OpMode {
     Servo angler1;
     Servo angler2;
 
+    public double yOffset = -63; // mm
+    public double xOffset = 30; // mmx
+
+    public static int velocity;
+    public static double tolerance;
+
+    public Pose2D positions;
+
+    GoBildaPinpointDriver pinpointDriver;
+
+    public DistanceUnit distUnit = DistanceUnit.INCH;
+    public AngleUnit headingUnit = AngleUnit.DEGREES;
 
     private static final double SERVO1_POS_A = 0.0;
     private static final double SERVO1_POS_B = -0.5;
@@ -129,7 +148,8 @@ public class MainCode extends OpMode {
     boolean pointToTag = false;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
-    ElapsedTime anglerWait = new ElapsedTime(0);
+    ElapsedTime stuckBall = new ElapsedTime(0);
+    boolean stuck = false;
 
     private static final boolean USE_WEBCAM = true;  // Set true to use a webcam, or false for a phone camera
     private static final int DESIRED_TAG_ID = -1;     // Choose the tag you want to approach or set to -1 for ANY tag.
@@ -143,7 +163,7 @@ public class MainCode extends OpMode {
     double distance = 0;
 
     double flyWheelMaxSpeed = 1800;
-    double flyWheelPower = 0.3;
+    double flyWheelPower = 0.4;
     double intakePower = 1.0;
 
     @Override
@@ -153,6 +173,13 @@ public class MainCode extends OpMode {
         backLeftDrive = hardwareMap.get(DcMotor.class, "back_left_drive");
         backRightDrive = hardwareMap.get(DcMotor.class, "back_right_drive");
 
+        pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpointDriver.setOffsets(xOffset, yOffset);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0);
+
+        pinpointDriver.setPosition(initialPos);
+        positions = pinpointDriver.getPosition();
+        pinpointDriver.initialize();
         flyWheel1 = hardwareMap.get(DcMotorEx.class, "flywheel1");
         flyWheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
 
@@ -212,7 +239,7 @@ public class MainCode extends OpMode {
         telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
 
         //adjust PID coefficients for flywheel motors to make it spin up faster
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(6.0, 3.0, 0.0, 0.0);
+        PIDFCoefficients adjustedPID = new PIDFCoefficients(10.0, 3.0, 0.0, 0.0);
         flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
         initAprilTag();
@@ -228,7 +255,8 @@ public class MainCode extends OpMode {
             intakeOn = !intakeOn;
         }
 
-        if (gamepad1.y) {
+        //spit balls out if stuck
+        if (gamepad1.y && !stuck) {
             intake.setPower(-1 * intakePower);
         } else {
             if (intakeOn) {
@@ -237,6 +265,32 @@ public class MainCode extends OpMode {
                 intake.setPower(0.0);
             }
         }
+
+        if (!stuck) {
+            stuckBall.reset();
+        }
+
+        if (gamepad1.xWasPressed() && !stuck) {
+            stuck = true;
+        }
+
+        if (stuck) {
+            intake.setPower(-1.0);
+        }
+
+        if (stuckBall.milliseconds() > 10 && stuckBall.milliseconds() <= 75) {
+            intake.setPower(-1.0);
+        }
+
+        if (stuckBall.milliseconds() > 75 && stuckBall.milliseconds() <= 225) {
+            intake.setPower(1.0);
+        }
+
+        if (stuckBall.milliseconds() > 225) {
+            stuck = false;
+        }
+
+
 
         //flywheel on/off
         if (gamepad1.aWasPressed()) {
@@ -255,6 +309,7 @@ public class MainCode extends OpMode {
                 && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.90
                 && Math.abs(flyWheel1.getVelocity() - flyWheel2.getVelocity()) <= 20) {
             wheelWait.reset();
+            Log.d("Shot at wheel speed", flyWheel1.getVelocity() + " " + flyWheel2.getVelocity());
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
@@ -337,7 +392,7 @@ public class MainCode extends OpMode {
         }
 
         if (pointToTag && !targetFound) {
-            drive(0, 0, 0.2);
+            drive(0, 0, 0.1);
         }
 
         //If Left Bumper is being pressed, AND we have found the desired tag, turn to target automatically.
@@ -365,12 +420,19 @@ public class MainCode extends OpMode {
             drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*-0.4);
         }
 
+        pinpointDriver.update();
+        positions = pinpointDriver.getPosition();
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
         telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
         telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
+        telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.update();
+    }
+
+    private void extracted() {
+        stuckBall.reset();
     }
 
     // This routine drives the robot field relative
