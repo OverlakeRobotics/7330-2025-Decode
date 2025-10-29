@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorImplEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
@@ -19,11 +20,16 @@ import java.util.Arrays;
 //@Config
 @Autonomous(name = "Path Planning Example", group = "Autonomous")
 public class PathPlanExample extends OpMode {
-    public double yOffset = -63; // mm
-    public double xOffset = 30; // mmx
+    public double yOffset = 150; // mm
+    public double xOffset = -30; // mmx
 
     public static int velocity;
     public static double tolerance;
+
+    DcMotorEx frontLeftDrive;
+    DcMotorEx frontRightDrive;
+    DcMotorEx backLeftDrive;
+    DcMotorEx backRightDrive;
 
     private OdometryHolonomicDrivetrain driveTrain;
     public Pose2D[] positions;
@@ -38,11 +44,22 @@ public class PathPlanExample extends OpMode {
     public void init() {
         GoBildaPinpointDriver pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
+
+        frontLeftDrive = hardwareMap.get(DcMotorEx.class, "front_left_drive");
+        frontRightDrive = hardwareMap.get(DcMotorEx.class, "front_right_drive");
+        backLeftDrive = hardwareMap.get(DcMotorEx.class, "back_left_drive");
+        backRightDrive = hardwareMap.get(DcMotorEx.class, "back_right_drive");
+
+        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+
         driveTrain = new OdometryHolonomicDrivetrain(
-                hardwareMap.get(DcMotorEx.class, "front_left_drive"),
-                hardwareMap.get(DcMotorEx.class, "front_right_drive"),
-                hardwareMap.get(DcMotorEx.class, "back_left_drive"),
-                hardwareMap.get(DcMotorEx.class, "back_right_drive"),
+                frontLeftDrive,
+                frontRightDrive,
+                backLeftDrive,
+                backRightDrive,
                 new GoBildaPinpointOdometry(pinpointDriver)
         );
 

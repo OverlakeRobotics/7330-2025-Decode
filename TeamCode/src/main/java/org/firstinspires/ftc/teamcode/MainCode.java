@@ -96,8 +96,8 @@ public class MainCode extends OpMode {
     Servo angler1;
     Servo angler2;
 
-    public double yOffset = -63; // mm
-    public double xOffset = 30; // mmx
+    public double yOffset = 150; // mm
+    public double xOffset = -30; // mmx
 
     public static int velocity;
     public static double tolerance;
@@ -163,7 +163,7 @@ public class MainCode extends OpMode {
     double distance = 0;
 
     double flyWheelMaxSpeed = 1800;
-    double flyWheelPower = 0.4;
+    double flyWheelPower = 0.5;
     double intakePower = 1.0;
 
     @Override
@@ -178,8 +178,8 @@ public class MainCode extends OpMode {
         Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0);
 
         pinpointDriver.setPosition(initialPos);
-        positions = pinpointDriver.getPosition();
         pinpointDriver.initialize();
+        positions = pinpointDriver.getPosition();
         flyWheel1 = hardwareMap.get(DcMotorEx.class, "flywheel1");
         flyWheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
 
