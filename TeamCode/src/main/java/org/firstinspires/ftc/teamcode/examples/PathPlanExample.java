@@ -45,15 +45,10 @@ public class PathPlanExample extends OpMode {
         GoBildaPinpointDriver pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
 
-        frontLeftDrive = hardwareMap.get(DcMotorEx.class, "front_left_drive");
-        frontRightDrive = hardwareMap.get(DcMotorEx.class, "front_right_drive");
-        backLeftDrive = hardwareMap.get(DcMotorEx.class, "back_left_drive");
-        backRightDrive = hardwareMap.get(DcMotorEx.class, "back_right_drive");
-
-        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
-        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontLeftDrive = hardwareMap.get(DcMotorEx.class, "frontLeft");
+        frontRightDrive = hardwareMap.get(DcMotorEx.class, "frontRight");
+        backLeftDrive = hardwareMap.get(DcMotorEx.class, "backLeft");
+        backRightDrive = hardwareMap.get(DcMotorEx.class, "backRight");
 
         driveTrain = new OdometryHolonomicDrivetrain(
                 frontLeftDrive,

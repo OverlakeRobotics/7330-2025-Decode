@@ -168,10 +168,10 @@ public class MainCode extends OpMode {
 
     @Override
     public void init() {
-        frontLeftDrive = hardwareMap.get(DcMotor.class, "front_left_drive");
-        frontRightDrive = hardwareMap.get(DcMotor.class, "front_right_drive");
-        backLeftDrive = hardwareMap.get(DcMotor.class, "back_left_drive");
-        backRightDrive = hardwareMap.get(DcMotor.class, "back_right_drive");
+        frontLeftDrive = hardwareMap.get(DcMotor.class, "frontLeft");
+        frontRightDrive = hardwareMap.get(DcMotor.class, "frontRight");
+        backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
+        backRightDrive = hardwareMap.get(DcMotor.class, "backRight");
 
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
@@ -187,8 +187,8 @@ public class MainCode extends OpMode {
 
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
-        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
-        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
 
         flyWheel2.setDirection(DcMotor.Direction.REVERSE);
 
@@ -239,7 +239,7 @@ public class MainCode extends OpMode {
         telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
 
         //adjust PID coefficients for flywheel motors to make it spin up faster
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(10.0, 3.0, 0.0, 0.0);
+        PIDFCoefficients adjustedPID = new PIDFCoefficients(10.0, 3.0, 5.0, 0.0);
         flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
         initAprilTag();
