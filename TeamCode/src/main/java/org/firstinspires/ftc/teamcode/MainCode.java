@@ -30,16 +30,13 @@ package org.firstinspires.ftc.teamcode;
 
 import android.util.Log;
 
-import com.qualcomm.hardware.modernrobotics.ModernRoboticsI2cGyro;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
-import com.qualcomm.robotcore.hardware.PIDCoefficients;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -48,7 +45,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.drivers.GoBildaPinpointDriver;
-import org.firstinspires.ftc.teamcode.system.PathServer;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
@@ -57,11 +53,8 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.ExposureControl;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.GainControl;
 
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /*
  * This OpMode illustrates how to program your robot to drive field relative.  This means
@@ -81,10 +74,10 @@ import java.util.concurrent.TimeUnit;
 
 public class MainCode extends OpMode {
     // This declares the four motors needed
-    DcMotor frontLeftDrive;
-    DcMotor frontRightDrive;
-    DcMotor backLeftDrive;
-    DcMotor backRightDrive;
+    DcMotorEx frontLeftDrive;
+    DcMotorEx frontRightDrive;
+    DcMotorEx backLeftDrive;
+    DcMotorEx backRightDrive;
 
     DcMotorEx flyWheel1;
     DcMotorEx flyWheel2;
@@ -118,7 +111,7 @@ public class MainCode extends OpMode {
     IMU imu;
 
     double maxPower = 1.0;
-    double maxSpeed = 1.0;  // make this slower for outreaches
+    double maxSpeed = 500.0;  // make this slower for outreaches
 
     // Adjust these numbers to suit your robot.
     final double DESIRED_DISTANCE = 12.0; //  this is how close the camera should get to the target (inches)
@@ -168,10 +161,10 @@ public class MainCode extends OpMode {
 
     @Override
     public void init() {
-        frontLeftDrive = hardwareMap.get(DcMotor.class, "frontLeft");
-        frontRightDrive = hardwareMap.get(DcMotor.class, "frontRight");
-        backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
-        backRightDrive = hardwareMap.get(DcMotor.class, "backRight");
+        frontLeftDrive = hardwareMap.get(DcMotorEx.class, "frontLeft");
+        frontRightDrive = hardwareMap.get(DcMotorEx.class, "frontRight");
+        backLeftDrive = hardwareMap.get(DcMotorEx.class, "backLeft");
+        backRightDrive = hardwareMap.get(DcMotorEx.class, "backRight");
 
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
@@ -380,9 +373,9 @@ public class MainCode extends OpMode {
 
         //AUTOAIM CODE
         //start angling to found tag
-        if (gamepad1.leftBumperWasPressed()) {
-            pointToTag = true;
-        }
+//        if (gamepad1.leftBumperWasPressed()) {
+//            pointToTag = true;
+//        }
 
         //stop turning when its good
         if (desiredTag != null && targetFound) {
@@ -417,7 +410,7 @@ public class MainCode extends OpMode {
 
         //send power to motors at desired direction and speed
         if (!pointToTag) {
-            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x*-0.4);
+            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         }
 
         pinpointDriver.update();
@@ -467,10 +460,10 @@ public class MainCode extends OpMode {
         maxPower = Math.max(maxPower, Math.abs(backRightPower));
         maxPower = Math.max(maxPower, Math.abs(backLeftPower));
 
-        frontLeftDrive.setPower(maxSpeed * (frontLeftPower / maxPower));
-        frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
-        backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
-        backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
+        frontLeftDrive.setVelocity(maxSpeed * (frontLeftPower / maxPower));
+        frontRightDrive.setVelocity(maxSpeed * (frontRightPower / maxPower));
+        backLeftDrive.setVelocity(maxSpeed * (backLeftPower / maxPower));
+        backRightDrive.setVelocity(maxSpeed * (backRightPower / maxPower));
     }
 
     public void angleToHoop(double turn, double strafe) {
