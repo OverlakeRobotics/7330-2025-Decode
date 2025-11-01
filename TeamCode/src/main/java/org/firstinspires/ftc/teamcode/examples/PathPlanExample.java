@@ -163,13 +163,22 @@ public class PathPlanExample extends OpMode {
             }
         } else {
 
-            if (shooting) {
-                if (pusherTimer.milliseconds() >= 2500 && pusherTimer.milliseconds() < 3000) {
-                    pusher1.setPosition(1.0);
-                } else {
-                    pusher1.setPosition(0.6);
-                }
+            if (!shooting) {
+                pusherTimer.reset();
+            }
+
+            if (pusherTimer.milliseconds() >= 2500 && pusherTimer.milliseconds() < 3000) {
+                pusher1.setPosition(1.0);
             } else {
+                pusher1.setPosition(0.6);
+            }
+
+            if (pusherTimer.milliseconds() >= 3000) {
+                intake.setPower(intakePower);
+            }
+
+            if (pusherTimer.milliseconds() >= 4000) {
+                intake.setPower(0.0);
                 pusherTimer.reset();
             }
 
