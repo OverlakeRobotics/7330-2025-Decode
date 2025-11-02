@@ -20,6 +20,12 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
 import java.util.Arrays;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
 @Config
 @Autonomous(name = "Path Planning Example", group = "Autonomous")
 public class PathPlanExample extends OpMode {
@@ -39,6 +45,7 @@ public class PathPlanExample extends OpMode {
     private int pausedIndex = -1;
 
     boolean shooting = false;
+    boolean shootWait = false;
 
     DcMotorEx flyWheel1;
     DcMotorEx flyWheel2;
@@ -83,7 +90,7 @@ public class PathPlanExample extends OpMode {
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setPower(0.0);
 
-        hardwareMap.get(Servo.class, "pusher1");
+        pusher1 = hardwareMap.get(Servo.class, "pusher1");
         pusher1.setPosition(0.6);
 
         PathServer.startServer();
@@ -105,6 +112,8 @@ public class PathPlanExample extends OpMode {
         tags = PathServer.getTags();
         Arrays.sort(tags);
         driveTrain.setPositionDrive(positions, velocity);
+        flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+        flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
     }
 
 
@@ -112,6 +121,8 @@ public class PathPlanExample extends OpMode {
     public void loop() {
         driveTrain.updatePosition();
         PathServer.setRobotPose(driveTrain.getPosition());
+        flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+        flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         if (pauseTimeLeft <= 0) {
             driveTrain.drive();
             int nextPointIndex = driveTrain.getNextPointIndex();
@@ -129,16 +140,12 @@ public class PathPlanExample extends OpMode {
                         break;
                     case "shoot":
                         shooting = true;
-                        flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
-                        flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
                         pauseTimeLeft += currTag.value;
                         pausedIndex = nextPointIndex;
                         driveTrain.setPositionDrive(positions[nextPointIndex - 1], velocity);
                         break;
                     case "stopShoot":
                         shooting = false;
-                        flyWheel1.setVelocity(0.0);
-                        flyWheel2.setVelocity(0.0);
                         pauseTimeLeft += currTag.value;
                         pausedIndex = nextPointIndex;
                         driveTrain.setPositionDrive(positions[nextPointIndex - 1], velocity);
@@ -167,17 +174,18 @@ public class PathPlanExample extends OpMode {
                 pusherTimer.reset();
             }
 
+            if (pusherTimer.milliseconds() < 2500) {
+                intake.setPower(intakePower);
+            }
+
             if (pusherTimer.milliseconds() >= 2500 && pusherTimer.milliseconds() < 3000) {
+                intake.setPower(0.0);
                 pusher1.setPosition(1.0);
             } else {
                 pusher1.setPosition(0.6);
             }
 
             if (pusherTimer.milliseconds() >= 3000) {
-                intake.setPower(intakePower);
-            }
-
-            if (pusherTimer.milliseconds() >= 4000) {
                 intake.setPower(0.0);
                 pusherTimer.reset();
             }
@@ -188,9 +196,6 @@ public class PathPlanExample extends OpMode {
             if (pauseTimeLeft <= 0) {
                 pauseTimeLeft = 0;
                 driveTrain.setPositionDrive(positions, velocity, pausedIndex);
-
-                flyWheel1.setVelocity(0.0);
-                flyWheel2.setVelocity(0.0);
             }
         }
         lastTime = runtime.seconds();

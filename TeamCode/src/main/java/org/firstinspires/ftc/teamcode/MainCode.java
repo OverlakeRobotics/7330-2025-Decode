@@ -111,7 +111,7 @@ public class MainCode extends OpMode {
     IMU imu;
 
     double maxPower = 1.0;
-    double maxSpeed = 500.0;  // make this slower for outreaches
+    double maxSpeed = 4000;  // make this slower for outreaches
 
     // Adjust these numbers to suit your robot.
     final double DESIRED_DISTANCE = 12.0; //  this is how close the camera should get to the target (inches)
@@ -156,7 +156,7 @@ public class MainCode extends OpMode {
     double distance = 0;
 
     double flyWheelMaxSpeed = 1800;
-    double flyWheelPower = 0.5;
+    double flyWheelPower = 0.4;
     double intakePower = 1.0;
 
     @Override
@@ -232,8 +232,9 @@ public class MainCode extends OpMode {
         telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
 
         //adjust PID coefficients for flywheel motors to make it spin up faster
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(10.0, 3.0, 5.0, 0.0);
+        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
         flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+        flyWheel2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
         initAprilTag();
 
@@ -298,8 +299,9 @@ public class MainCode extends OpMode {
         }
 
         //shooting code
-        if (gamepad1.rightBumperWasPressed() && flyWheel1.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.90
-                && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.90
+        if (gamepad1.rightBumperWasPressed()
+                && flyWheel1.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
+                && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
                 && Math.abs(flyWheel1.getVelocity() - flyWheel2.getVelocity()) <= 20) {
             wheelWait.reset();
             Log.d("Shot at wheel speed", flyWheel1.getVelocity() + " " + flyWheel2.getVelocity());
