@@ -51,7 +51,7 @@ public class PathPlanExample extends OpMode {
     DcMotorEx flyWheel2;
 
     double flyWheelMaxSpeed = 1800;
-    double flyWheelPower = 0.5;
+    double flyWheelPower = 0.4;
 
     DcMotor intake;
     boolean intakeOn = false;
@@ -91,7 +91,7 @@ public class PathPlanExample extends OpMode {
         intake.setPower(0.0);
 
         pusher1 = hardwareMap.get(Servo.class, "pusher1");
-        pusher1.setPosition(0.6);
+        pusher1.setPosition(0.65);
 
         PathServer.startServer();
     }
@@ -174,7 +174,11 @@ public class PathPlanExample extends OpMode {
                 pusherTimer.reset();
             }
 
-            if (pusherTimer.milliseconds() < 2500) {
+            if (pusherTimer.milliseconds() < 75 && pusherTimer.milliseconds() > 15) {
+                intake.setPower(-intakePower);
+            }
+
+            if (pusherTimer.milliseconds() >= 75 && pusherTimer.milliseconds() < 2500) {
                 intake.setPower(intakePower);
             }
 
@@ -182,7 +186,7 @@ public class PathPlanExample extends OpMode {
                 intake.setPower(0.0);
                 pusher1.setPosition(1.0);
             } else {
-                pusher1.setPosition(0.6);
+                pusher1.setPosition(0.65);
             }
 
             if (pusherTimer.milliseconds() >= 3000) {

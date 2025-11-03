@@ -220,7 +220,7 @@ public class MainCode extends OpMode {
         angler2 = hardwareMap.get(Servo.class, "angler2");
 
         // Start positions
-        pusher1.setPosition(0.6);
+        pusher1.setPosition(0.65);
         angler1.setPosition(angler1Pos);
         angler2.setPosition(angler2Pos);
 
@@ -253,7 +253,7 @@ public class MainCode extends OpMode {
         if (gamepad1.y && !stuck) {
             intake.setPower(-1 * intakePower);
         } else {
-            if (intakeOn) {
+            if (intakeOn && !wheelsOn) {
                 intake.setPower(intakePower);
             } else {
                 intake.setPower(0.0);
@@ -291,6 +291,7 @@ public class MainCode extends OpMode {
             wheelsOn = !wheelsOn;
         }
         if (wheelsOn) {
+            intake.setPower(0.0);
             flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
             flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         } else {
@@ -310,7 +311,7 @@ public class MainCode extends OpMode {
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
             pusher1.setPosition(1.0);
         } else {
-            pusher1.setPosition(0.6);
+            pusher1.setPosition(0.65);
         }
 
         //flywheel power adjust
