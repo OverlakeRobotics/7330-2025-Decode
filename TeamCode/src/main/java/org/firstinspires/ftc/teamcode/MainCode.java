@@ -89,8 +89,8 @@ public class MainCode extends OpMode {
     Servo angler1;
     Servo angler2;
 
-    public double yOffset = 150; // mm
-    public double xOffset = -30; // mmx
+    public double yOffset = 152.0; // mm
+    public double xOffset = -25.0;
 
     public static int velocity;
     public static double tolerance;
@@ -257,6 +257,7 @@ public class MainCode extends OpMode {
         //spit balls out if stuck
         if (gamepad1.y && !stuck) {
             intake.setPower(-intakePower);
+            intakeOn = false;
         } else if (stuck) {
             intake.setPower(-1.0);
         } else if (intakeOn) {
@@ -276,6 +277,7 @@ public class MainCode extends OpMode {
         }
         if (gamepad1.xWasPressed() && !stuck) {
             stuck = true;
+            intakeOn = false;
         }
         if (stuckBall.milliseconds() > 10 && stuckBall.milliseconds() <= 75) {
             intake.setPower(-1.0);
@@ -425,7 +427,6 @@ public class MainCode extends OpMode {
         telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
         telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
-        telemetry.addData("Intake timer", intakeTime.milliseconds());
         telemetry.update();
     }
 
