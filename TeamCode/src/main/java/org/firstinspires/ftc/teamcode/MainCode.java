@@ -142,6 +142,8 @@ public class MainCode extends OpMode {
 
     ElapsedTime wheelWait = new ElapsedTime(0);
     ElapsedTime stuckBall = new ElapsedTime(0);
+    ElapsedTime intakeTime = new ElapsedTime(0);
+
     boolean stuck = false;
 
     private static final boolean USE_WEBCAM = true;  // Set true to use a webcam, or false for a phone camera
@@ -247,43 +249,43 @@ public class MainCode extends OpMode {
         //intake on/off
         if (gamepad1.bWasPressed()) {
             intakeOn = !intakeOn;
+            if (intakeOn) {
+                intakeTime.reset();
+            }
         }
 
         //spit balls out if stuck
         if (gamepad1.y && !stuck) {
-            intake.setPower(-1 * intakePower);
-        } else {
-            if (intakeOn && !wheelsOn) {
-                intake.setPower(intakePower);
-            } else {
+            intake.setPower(-intakePower);
+        } else if (stuck) {
+            intake.setPower(-1.0);
+        } else if (intakeOn) {
+            if (wheelsOn && intakeTime.milliseconds() >= 1500) {
                 intake.setPower(0.0);
+                intakeOn = false;
+            } else {
+                intake.setPower(intakePower);
             }
+        } else {
+            intake.setPower(0.0);
         }
-
         if (!stuck) {
             stuckBall.reset();
+        } else {
+            intake.setPower(-1.0);
         }
-
         if (gamepad1.xWasPressed() && !stuck) {
             stuck = true;
         }
-
-        if (stuck) {
-            intake.setPower(-1.0);
-        }
-
         if (stuckBall.milliseconds() > 10 && stuckBall.milliseconds() <= 75) {
             intake.setPower(-1.0);
         }
-
         if (stuckBall.milliseconds() > 75 && stuckBall.milliseconds() <= 225) {
             intake.setPower(1.0);
         }
-
         if (stuckBall.milliseconds() > 225) {
             stuck = false;
         }
-
 
 
         //flywheel on/off
@@ -291,7 +293,6 @@ public class MainCode extends OpMode {
             wheelsOn = !wheelsOn;
         }
         if (wheelsOn) {
-            intake.setPower(0.0);
             flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
             flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         } else {
@@ -424,6 +425,7 @@ public class MainCode extends OpMode {
         telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
         telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
+        telemetry.addData("Intake timer", intakeTime.milliseconds());
         telemetry.update();
     }
 
