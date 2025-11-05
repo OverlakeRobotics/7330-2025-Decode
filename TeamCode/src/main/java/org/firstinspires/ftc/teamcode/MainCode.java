@@ -159,7 +159,7 @@ public class MainCode extends OpMode {
 
     double flyWheelMaxSpeed = 1800;
     double flyWheelPower = 0.4;
-    double intakePower = 1.0;
+    double intakePower = 0.7;
 
     @Override
     public void init() {
@@ -170,7 +170,7 @@ public class MainCode extends OpMode {
 
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, -64, 64, AngleUnit.DEGREES, 0);
 
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
@@ -349,69 +349,14 @@ public class MainCode extends OpMode {
             }
         }
 
-        //April Tags
-        targetFound = false;
-        desiredTag  = null;
-
-        // Step through the list of detected tags and look for a matching tag
-        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-        for (AprilTagDetection detection : currentDetections) {
-            //check tag validity
-            if (detection.metadata != null) {
-                //  Check to see if we want to track towards this tag.
-                if ((DESIRED_TAG_ID < 0) || (detection.id == DESIRED_TAG_ID)) {
-                    //found tag needed
-                    targetFound = true;
-                    desiredTag = detection;
-                    break;
-                }
-            }
-        }
-
-        //tell the driver what tags are seen
-        if (targetFound) {
-            telemetry.addData("Tag found", desiredTag.metadata.name,desiredTag.id, "Press Left-Bumper to Drive to Target\n");
-            telemetry.addData("Found", "ID %d (%s)", desiredTag.id, desiredTag.metadata.name);
-        } else {
-            telemetry.addData("No tags","Move around to find sum");
-        }
-
-
         //AUTOAIM CODE
         //start angling to found tag
-//        if (gamepad1.leftBumperWasPressed()) {
-//            pointToTag = true;
-//        }
-
-        //stop turning when its good
-        if (desiredTag != null && targetFound) {
-            if (Math.abs(Range.clip(desiredTag.ftcPose.bearing * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN)) <= 0.1) {
-                pointToTag = false;
-            }
+        if (gamepad1.leftBumperWasPressed()) {
+            pointToTag = !pointToTag;
         }
 
-        if (pointToTag && !targetFound) {
-            drive(0, 0, 0.1);
-        }
-
-        //If Left Bumper is being pressed, AND we have found the desired tag, turn to target automatically.
-        if (pointToTag && targetFound) {
-
-            // Determine heading, range and Yaw (tag image rotation) error so we can use them to control the robot automatically.
-            double  rangeError      = (desiredTag.ftcPose.range - DESIRED_DISTANCE);
-            double  headingError    = desiredTag.ftcPose.bearing;
-            double  yawError        = desiredTag.ftcPose.yaw;
-
-            // Use the speed and turn "gains" to calculate how we want the robot to move.
-            drive  = Range.clip(rangeError * SPEED_GAIN, -MAX_AUTO_SPEED, MAX_AUTO_SPEED);
-            turn   = Range.clip(headingError * TURN_GAIN, -MAX_AUTO_TURN, MAX_AUTO_TURN) ;
-            strafe = Range.clip(-yawError * STRAFE_GAIN, -MAX_AUTO_STRAFE, MAX_AUTO_STRAFE);
-
-            telemetry.addData("aiming...","Drive %5.2f, Strafe %5.2f, Turn %5.2f ", drive, strafe, turn);
-            if (desiredTag != null) {
-                angleToHoop(turn, strafe); //only pass in turn since we only want rotation and angle to hoop
-            }
-
+        if (pointToTag) {
+            angleToHoop();
         }
 
         //send power to motors at desired direction and speed
@@ -537,4 +482,42 @@ public class MainCode extends OpMode {
             telemetry.update();
         }
     }
+
+    private void angleToHoop() {
+        // Get current field pose
+        Pose2D position = pinpointDriver.getPosition();
+
+        double robotX = position.getX(DistanceUnit.INCH);
+        double robotY = position.getY(DistanceUnit.INCH);
+        double curAngle = position.getHeading(AngleUnit.DEGREES);
+
+        double dx = 72 - robotX;
+        double dy = -72 - robotY;
+
+        double desiredAngle = Math.toDegrees(Math.atan2(dy, dx));
+
+        double headingError = desiredAngle - curAngle;
+        headingError = AngleUnit.normalizeDegrees(headingError);
+
+        double turnCmd = headingError * TURN_GAIN;
+        turnCmd = Range.clip(turnCmd, -MAX_AUTO_TURN, MAX_AUTO_TURN);
+
+        if (Math.abs(headingError) < 2.0) {
+            turnCmd = 0.0;
+            pointToTag = false;
+        }
+
+        double leftVel  = -turnCmd * maxSpeed;
+        double rightVel =  turnCmd * maxSpeed;
+
+        frontLeftDrive.setVelocity(leftVel);
+        backLeftDrive.setVelocity(leftVel);
+        frontRightDrive.setVelocity(rightVel);
+        backRightDrive.setVelocity(rightVel);
+
+        telemetry.addData("Robot Pose", "(%.1f, %.1f, %.1f°)", robotX, robotY, curAngle);
+        telemetry.addData("Target Angle", "%.1f°", desiredAngle);
+        telemetry.addData("Heading Error", "%.1f°", headingError);
+    }
+
 }
