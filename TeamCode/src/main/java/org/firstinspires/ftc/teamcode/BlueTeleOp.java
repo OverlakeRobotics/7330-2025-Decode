@@ -40,7 +40,10 @@ import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
@@ -48,13 +51,6 @@ import org.firstinspires.ftc.teamcode.drivers.GoBildaPinpointDriver;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-
-import com.qualcomm.robotcore.util.Range;
-
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-
-import java.util.List;
 
 /*
  * This OpMode illustrates how to program your robot to drive field relative.  This means
@@ -70,9 +66,9 @@ import java.util.List;
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  *
  */
-@TeleOp(name = "Main TeleOp", group = "Robot")
+@TeleOp(name = "Blue TeleOp", group = "Robot")
 
-public class MainCode extends OpMode {
+public class BlueTeleOp extends OpMode {
     // This declares the four motors needed
     DcMotorEx frontLeftDrive;
     DcMotorEx frontRightDrive;
@@ -121,7 +117,7 @@ public class MainCode extends OpMode {
     //  Drive = Error * Gain    Make these values smaller for smoother control, or larger for a more aggressive response.
     final double SPEED_GAIN  =  0.02  ;   //  Forward Speed Control "Gain". e.g. Ramp up to 50% power at a 25 inch error.   (0.50 / 25.0)
     final double STRAFE_GAIN =  0.015 ;   //  Strafe Speed Control "Gain".  e.g. Ramp up to 37% power at a 25 degree Yaw error.   (0.375 / 25.0)
-    final double TURN_GAIN   =  0.01  ;   //  Turn Control "Gain".  e.g. Ramp up to 25% power at a 25 degree error. (0.25 / 25.0)
+    final double TURN_GAIN   =  0.006  ;   //  Turn Control "Gain".  e.g. Ramp up to 25% power at a 25 degree error. (0.25 / 25.0)
 
     final double MAX_AUTO_SPEED = 0.5;   //  Clip the approach speed to this max value (adjust for your robot)
     final double MAX_AUTO_STRAFE= 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
@@ -138,7 +134,7 @@ public class MainCode extends OpMode {
     boolean wheelsOn = false;
     boolean intakeOn = false;
 
-    boolean pointToTag = false;
+    boolean autoaim = false;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
     ElapsedTime stuckBall = new ElapsedTime(0);
@@ -170,7 +166,7 @@ public class MainCode extends OpMode {
 
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, -64, 64, AngleUnit.DEGREES, 0);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, -64, -64, AngleUnit.DEGREES, 0);
 
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
@@ -246,6 +242,10 @@ public class MainCode extends OpMode {
 
     @Override
     public void loop() {
+
+        pinpointDriver.update();
+        positions = pinpointDriver.getPosition();
+
         //intake on/off
         if (gamepad1.bWasPressed()) {
             intakeOn = !intakeOn;
@@ -352,20 +352,18 @@ public class MainCode extends OpMode {
         //AUTOAIM CODE
         //start angling to found tag
         if (gamepad1.leftBumperWasPressed()) {
-            pointToTag = !pointToTag;
+            autoaim = !autoaim;
         }
 
-        if (pointToTag) {
-            angleToHoop();
+        double rotate;
+        if (autoaim) {
+            rotate = angleToHoop();
+        } else {
+            rotate = gamepad1.right_stick_x;
         }
 
-        //send power to motors at desired direction and speed
-        if (!pointToTag) {
-            drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
-        }
+        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, rotate);
 
-        pinpointDriver.update();
-        positions = pinpointDriver.getPosition();
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
@@ -401,6 +399,8 @@ public class MainCode extends OpMode {
     public void drive(double forward, double right, double rotate) {
         // This calculates the power needed for each wheel based on the amount of forward,
         // strafe right, and rotate
+
+        maxPower = 1.0;
         double frontLeftPower = forward + right + rotate;
         double frontRightPower = forward - right - rotate;
         double backRightPower = forward + right - rotate;
@@ -415,24 +415,6 @@ public class MainCode extends OpMode {
         frontRightDrive.setVelocity(maxSpeed * (frontRightPower / maxPower));
         backLeftDrive.setVelocity(maxSpeed * (backLeftPower / maxPower));
         backRightDrive.setVelocity(maxSpeed * (backRightPower / maxPower));
-    }
-
-    public void angleToHoop(double turn, double strafe) {
-        // turn is the correction value from headingError * TURN_GAIN
-
-        // Clip so it doesn't spin too fast
-        turn = Range.clip(turn, -MAX_AUTO_TURN, MAX_AUTO_TURN);
-
-        // Apply only rotation (ignore forward/strafe)
-        double frontLeftPower  = -turn;
-        double backLeftPower   = -turn;
-        double frontRightPower =  turn;
-        double backRightPower  =  turn;
-
-        frontLeftDrive.setPower(frontLeftPower);
-        backLeftDrive.setPower(backLeftPower);
-        frontRightDrive.setPower(frontRightPower);
-        backRightDrive.setPower(backRightPower);
     }
 
 
@@ -483,8 +465,7 @@ public class MainCode extends OpMode {
         }
     }
 
-    private void angleToHoop() {
-        // Get current field pose
+    private double angleToHoop() {
         Pose2D position = pinpointDriver.getPosition();
 
         double robotX = position.getX(DistanceUnit.INCH);
@@ -492,32 +473,22 @@ public class MainCode extends OpMode {
         double curAngle = position.getHeading(AngleUnit.DEGREES);
 
         double dx = 72 - robotX;
-        double dy = -72 - robotY;
+        double dy = 72 - robotY;
 
         double desiredAngle = Math.toDegrees(Math.atan2(dy, dx));
-
-        double headingError = desiredAngle - curAngle;
-        headingError = AngleUnit.normalizeDegrees(headingError);
+        double headingError = AngleUnit.normalizeDegrees(curAngle - desiredAngle);
 
         double turnCmd = headingError * TURN_GAIN;
         turnCmd = Range.clip(turnCmd, -MAX_AUTO_TURN, MAX_AUTO_TURN);
 
-        if (Math.abs(headingError) < 2.0) {
+        if (Math.abs(headingError) < 1.5) {
             turnCmd = 0.0;
-            pointToTag = false;
         }
 
-        double leftVel  = -turnCmd * maxSpeed;
-        double rightVel =  turnCmd * maxSpeed;
+        telemetry.addData("AngleToHoop", String.format("%.1f°", desiredAngle));
+        telemetry.addData("HeadingError", String.format("%.1f°", headingError));
+        telemetry.addData("TurnCmd", String.format("%.2f", turnCmd));
 
-        frontLeftDrive.setVelocity(leftVel);
-        backLeftDrive.setVelocity(leftVel);
-        frontRightDrive.setVelocity(rightVel);
-        backRightDrive.setVelocity(rightVel);
-
-        telemetry.addData("Robot Pose", "(%.1f, %.1f, %.1f°)", robotX, robotY, curAngle);
-        telemetry.addData("Target Angle", "%.1f°", desiredAngle);
-        telemetry.addData("Heading Error", "%.1f°", headingError);
+        return turnCmd;
     }
-
 }
