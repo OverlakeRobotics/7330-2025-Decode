@@ -180,8 +180,8 @@ public class RedTeleOp extends OpMode {
 
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
         flyWheel2.setDirection(DcMotor.Direction.REVERSE);
 
@@ -220,7 +220,7 @@ public class RedTeleOp extends OpMode {
         angler2 = hardwareMap.get(Servo.class, "angler2");
 
         // Start positions
-        pusher1.setPosition(0.65);
+        pusher1.setPosition(0.75);
         angler1.setPosition(angler1Pos);
         angler2.setPosition(angler2Pos);
 
@@ -314,9 +314,9 @@ public class RedTeleOp extends OpMode {
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
-            pusher1.setPosition(1.0);
+            pusher1.setPosition(0.35);
         } else {
-            pusher1.setPosition(0.65);
+            pusher1.setPosition(0.75);
         }
 
         //flywheel power adjust
@@ -477,7 +477,7 @@ public class RedTeleOp extends OpMode {
         double dx = 72 - robotX;
         double dy = -72 - robotY;
 
-        double desiredAngle = Math.toDegrees(Math.atan2(dy, dx));
+        double desiredAngle = -1 * Math.toDegrees(Math.atan2(dx, dy));
         double headingError = AngleUnit.normalizeDegrees(curAngle - desiredAngle);
 
         double turnCmd = headingError * TURN_GAIN;
