@@ -24,8 +24,8 @@ import org.firstinspires.ftc.teamcode.BlueAutonData;
 @Config
 @Autonomous(name = "Blue Auton", group = "Autonomous")
 public class BlueAuton extends OpMode {
-    public double yOffset = 152.0; // mm
-    public double xOffset = -25.0; // mm
+    public double yOffset = -152.0; // mm
+    public double xOffset = 25.0;
 
     public static int velocity;
     public static double tolerance;

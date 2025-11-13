@@ -29,8 +29,8 @@ import java.nio.file.Paths;
 @Config
 @Autonomous(name = "Path Planning Example", group = "Autonomous")
 public class PathPlanExample extends OpMode {
-    public double yOffset = 152.0; // mm
-    public double xOffset = -25.0; // mm
+    public double yOffset = -152.0; // mm
+    public double xOffset = 25.0;
 
     public static int velocity;
     public static double tolerance;

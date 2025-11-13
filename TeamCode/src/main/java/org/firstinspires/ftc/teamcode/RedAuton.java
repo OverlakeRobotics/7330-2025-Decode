@@ -23,8 +23,8 @@ import org.firstinspires.ftc.teamcode.RedAutonData;
 @Config
 @Autonomous(name = "Red Auton", group = "Autonomous")
 public class RedAuton extends OpMode {
-    public double yOffset = 152.0; // mm
-    public double xOffset = -25.0; // mm
+    public double yOffset = -152.0; // mm
+    public double xOffset = 25.0;
 
     public static int velocity;
     public static double tolerance;

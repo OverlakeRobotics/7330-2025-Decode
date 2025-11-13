@@ -75,7 +75,6 @@ public class BlueTeleOp extends OpMode {
     DcMotorEx backLeftDrive;
     DcMotorEx backRightDrive;
 
-    DcMotorEx flyWheel1;
     DcMotorEx flyWheel2;
 
     DcMotor intake;
@@ -85,8 +84,8 @@ public class BlueTeleOp extends OpMode {
     Servo angler1;
     Servo angler2;
 
-    public double yOffset = 152.0; // mm
-    public double xOffset = -25.0;
+    public double yOffset = -152.0; // mm
+    public double xOffset = 25.0;
 
     public static int velocity;
     public static double tolerance;
@@ -142,18 +141,12 @@ public class BlueTeleOp extends OpMode {
 
     boolean stuck = false;
 
-    private static final boolean USE_WEBCAM = true;  // Set true to use a webcam, or false for a phone camera
-    private static final int DESIRED_TAG_ID = -1;     // Choose the tag you want to approach or set to -1 for ANY tag.
-    private VisionPortal visionPortal;               // Used to manage the video source.
-    private AprilTagProcessor aprilTag;              // Used for managing the AprilTag detection process.
-    private AprilTagDetection desiredTag = null;
-
     double angler1Pos = 0.25;
     double angler2Pos = 0.45;
 
     double distance = 0;
 
-    double flyWheelMaxSpeed = 1800;
+    double flyWheelMaxSpeed = 2800;
     double flyWheelPower = 0.4;
     double intakePower = 0.7;
 
@@ -171,7 +164,6 @@ public class BlueTeleOp extends OpMode {
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
         positions = pinpointDriver.getPosition();
-        flyWheel1 = hardwareMap.get(DcMotorEx.class, "flywheel1");
         flyWheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
 
         intake = hardwareMap.get(DcMotor.class, "intake");
@@ -197,7 +189,6 @@ public class BlueTeleOp extends OpMode {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        flyWheel1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         flyWheel2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         imu = hardwareMap.get(IMU.class, "imu");
@@ -222,17 +213,13 @@ public class BlueTeleOp extends OpMode {
         angler1.setPosition(angler1Pos);
         angler2.setPosition(angler2Pos);
 
-        flyWheel1.setVelocity(0.0);
         flyWheel2.setVelocity(0.0);
 
         intake.setPower(0.0);
 
-        telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
-
         //adjust PID coefficients for flywheel motors to make it spin up faster
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
-        flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
-        flyWheel2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+//        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
+//        flyWheel2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
         initAprilTag();
 
@@ -295,21 +282,16 @@ public class BlueTeleOp extends OpMode {
             wheelsOn = !wheelsOn;
         }
         if (wheelsOn) {
-            flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
             flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         } else {
-            flyWheel1.setVelocity(0.0);
             flyWheel2.setVelocity(0.0);
         }
 
         //shooting code
         if (gamepad1.rightBumperWasPressed()
-//                && flyWheel1.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
-//                && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
-//                && Math.abs(flyWheel1.getVelocity() - flyWheel2.getVelocity()) <= 20
+            && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
         ) {
             wheelWait.reset();
-            Log.d("Shot at wheel speed", flyWheel1.getVelocity() + " " + flyWheel2.getVelocity());
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
@@ -363,13 +345,13 @@ public class BlueTeleOp extends OpMode {
             rotate = gamepad1.right_stick_x;
         }
 
-        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, rotate);
+        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -1 * rotate);
 
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
-        telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
-        telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
+        telemetry.addData("Flywheel speed", " " + Math.round(flyWheel2.getVelocity()));
+        telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.95);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.update();
     }
@@ -476,8 +458,8 @@ public class BlueTeleOp extends OpMode {
         double dx = 72 - robotX;
         double dy = 72 - robotY;
 
-        double desiredAngle = -1 * Math.toDegrees(Math.atan2(dx, dy));
-        double headingError = AngleUnit.normalizeDegrees(curAngle - desiredAngle);
+        double desiredAngle = Math.toDegrees(Math.atan2(dy, dx)) - 90;
+        double headingError = AngleUnit.normalizeDegrees(desiredAngle - curAngle);
 
         double turnCmd = headingError * TURN_GAIN;
         turnCmd = Range.clip(turnCmd, -MAX_AUTO_TURN, MAX_AUTO_TURN);

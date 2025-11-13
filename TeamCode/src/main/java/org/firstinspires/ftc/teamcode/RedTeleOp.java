@@ -77,7 +77,6 @@ public class RedTeleOp extends OpMode {
     DcMotorEx backLeftDrive;
     DcMotorEx backRightDrive;
 
-    DcMotorEx flyWheel1;
     DcMotorEx flyWheel2;
 
     DcMotor intake;
@@ -87,8 +86,8 @@ public class RedTeleOp extends OpMode {
     Servo angler1;
     Servo angler2;
 
-    public double yOffset = 152.0; // mm
-    public double xOffset = -25.0;
+    public double yOffset = -152.0; // mm
+    public double xOffset = 25.0;
 
     public static int velocity;
     public static double tolerance;
@@ -144,18 +143,12 @@ public class RedTeleOp extends OpMode {
 
     boolean stuck = false;
 
-    private static final boolean USE_WEBCAM = true;  // Set true to use a webcam, or false for a phone camera
-    private static final int DESIRED_TAG_ID = -1;     // Choose the tag you want to approach or set to -1 for ANY tag.
-    private VisionPortal visionPortal;               // Used to manage the video source.
-    private AprilTagProcessor aprilTag;              // Used for managing the AprilTag detection process.
-    private AprilTagDetection desiredTag = null;
-
     double angler1Pos = 0.25;
     double angler2Pos = 0.45;
 
     double distance = 0;
 
-    double flyWheelMaxSpeed = 1800;
+    double flyWheelMaxSpeed = 2800;
     double flyWheelPower = 0.4;
     double intakePower = 0.7;
 
@@ -173,7 +166,6 @@ public class RedTeleOp extends OpMode {
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
         positions = pinpointDriver.getPosition();
-        flyWheel1 = hardwareMap.get(DcMotorEx.class, "flywheel1");
         flyWheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
 
         intake = hardwareMap.get(DcMotor.class, "intake");
@@ -199,7 +191,6 @@ public class RedTeleOp extends OpMode {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        flyWheel1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         flyWheel2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         imu = hardwareMap.get(IMU.class, "imu");
@@ -224,23 +215,15 @@ public class RedTeleOp extends OpMode {
         angler1.setPosition(angler1Pos);
         angler2.setPosition(angler2Pos);
 
-        flyWheel1.setVelocity(0.0);
         flyWheel2.setVelocity(0.0);
 
         intake.setPower(0.0);
 
-        telemetry.addData("PID Coefficients", flyWheel1.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER));
-
         //adjust PID coefficients for flywheel motors to make it spin up faster
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
-        flyWheel1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
-        flyWheel2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+//        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
+//        flyWheel2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
-        initAprilTag();
-
-        if (USE_WEBCAM)
-            setManualExposure(6, 250);
-        }
+    }
 
     @Override
     public void loop() {
@@ -297,20 +280,17 @@ public class RedTeleOp extends OpMode {
             wheelsOn = !wheelsOn;
         }
         if (wheelsOn) {
-            flyWheel1.setVelocity(flyWheelMaxSpeed * flyWheelPower);
             flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         } else {
-            flyWheel1.setVelocity(0.0);
             flyWheel2.setVelocity(0.0);
         }
 
         //shooting code
         if (gamepad1.rightBumperWasPressed()
-                && flyWheel1.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
                 && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
-                && Math.abs(flyWheel1.getVelocity() - flyWheel2.getVelocity()) <= 20) {
+        ) {
             wheelWait.reset();
-            Log.d("Shot at wheel speed", flyWheel1.getVelocity() + " " + flyWheel2.getVelocity());
+            Log.d("Shot at wheel speed", "" + flyWheel2.getVelocity());
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
@@ -364,12 +344,12 @@ public class RedTeleOp extends OpMode {
             rotate = gamepad1.right_stick_x;
         }
 
-        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, rotate);
+        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -1 * rotate);
 
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
-        telemetry.addData("Flywheel speed", Math.round(flyWheel1.getVelocity()) + " " + Math.round(flyWheel2.getVelocity()));
+        telemetry.addData("Flywheel speed", " " + Math.round(flyWheel2.getVelocity()));
         telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.update();
@@ -419,54 +399,6 @@ public class RedTeleOp extends OpMode {
         backRightDrive.setVelocity(maxSpeed * (backRightPower / maxPower));
     }
 
-
-    private void initAprilTag() {
-        // Create the AprilTag processor by using a builder.
-        aprilTag = new AprilTagProcessor.Builder().build();
-
-        // Adjust Image Decimation to trade-off detection-range for detection-rate.
-        // e.g. Some typical detection data using a Logitech C920 WebCam
-        // Decimation = 1 ..  Detect 2" Tag from 10 feet away at 10 Frames per second
-        // Decimation = 2 ..  Detect 2" Tag from 6  feet away at 22 Frames per second
-        // Decimation = 3 ..  Detect 2" Tag from 4  feet away at 30 Frames Per Second
-        // Decimation = 3 ..  Detect 5" Tag from 10 feet away at 30 Frames Per Second
-        // Note: Decimation can be changed on-the-fly to adapt during a match.
-        aprilTag.setDecimation(5);
-
-        // Create the vision portal by using a builder.
-        if (USE_WEBCAM) {
-            visionPortal = new VisionPortal.Builder()
-                    .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
-                    .addProcessor(aprilTag)
-                    .build();
-        } else {
-            visionPortal = new VisionPortal.Builder()
-                    .setCamera(BuiltinCameraDirection.BACK)
-                    .addProcessor(aprilTag)
-                    .build();
-        }
-    }
-
-    /*
-     Manually set the camera gain and exposure.
-     This can only be called AFTER calling initAprilTag(), and only works for Webcams;
-    */
-    private void setManualExposure(int exposureMS, int gain) {
-        // Wait for the camera to be open, then use the controls
-
-        if (visionPortal == null) {
-            return;
-        }
-
-        // Make sure camera is streaming before we try to set the exposure controls
-        if (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
-            telemetry.addData("Camera", "Waiting");
-            telemetry.update();
-            telemetry.addData("Camera", "Ready");
-            telemetry.update();
-        }
-    }
-
     private double angleToHoop() {
         Pose2D position = pinpointDriver.getPosition();
 
@@ -477,8 +409,8 @@ public class RedTeleOp extends OpMode {
         double dx = 72 - robotX;
         double dy = -72 - robotY;
 
-        double desiredAngle = -1 * Math.toDegrees(Math.atan2(dx, dy));
-        double headingError = AngleUnit.normalizeDegrees(curAngle - desiredAngle);
+        double desiredAngle = Math.toDegrees(Math.atan2(dy, dx)) - 90;
+        double headingError = AngleUnit.normalizeDegrees(desiredAngle - curAngle);
 
         double turnCmd = headingError * TURN_GAIN;
         turnCmd = Range.clip(turnCmd, -MAX_AUTO_TURN, MAX_AUTO_TURN);
