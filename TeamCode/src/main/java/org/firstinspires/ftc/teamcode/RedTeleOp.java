@@ -100,7 +100,7 @@ public class RedTeleOp extends OpMode {
 
     final double MAX_AUTO_SPEED = 0.5;   //  Clip the approach speed to this max value (adjust for your robot)
     final double MAX_AUTO_STRAFE= 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
-    final double MAX_AUTO_TURN  = 0.3;
+    final double MAX_AUTO_TURN  = 0.75;
 
     boolean wheelsOn = false;
     boolean intakeOn = false;
