@@ -252,7 +252,6 @@ public class RedTeleOp extends OpMode {
                 && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
         ) {
             wheelWait.reset();
-            Log.d("Shot at wheel speed", "" + flyWheel.getVelocity());
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
