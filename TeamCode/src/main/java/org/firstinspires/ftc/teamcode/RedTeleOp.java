@@ -54,20 +54,6 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 
-/*
- * This OpMode illustrates how to program your robot to drive field relative.  This means
- * that the robot drives the direction you push the joystick regardless of the current orientation
- * of the robot.
- *
- * This OpMode assumes that you have four mecanum wheels each on its own motor named:
- *   front_left_motor, front_right_motor, back_left_motor, back_right_motor
- *
- *   and that the left motors are flipped such that when they turn clockwise the wheel moves backwards
- *
- * Use Android Studio to Copy this Class, and Paste it into your team's code folder with a new name.
- * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
- *
- */
 @TeleOp(name = "Red TeleOp", group = "Robot")
 
 public class RedTeleOp extends OpMode {
@@ -77,20 +63,17 @@ public class RedTeleOp extends OpMode {
     DcMotorEx backLeftDrive;
     DcMotorEx backRightDrive;
 
-    DcMotorEx flyWheel2;
+    DcMotorEx flyWheel;
 
     DcMotor intake;
 
     //servo declaration
     Servo pusher1;
-    Servo angler1;
-    Servo angler2;
 
     public double yOffset = -152.0; // mm
     public double xOffset = 25.0;
 
     public static int velocity;
-    public static double tolerance;
 
     public Pose2D positions;
 
@@ -98,11 +81,6 @@ public class RedTeleOp extends OpMode {
 
     public DistanceUnit distUnit = DistanceUnit.INCH;
     public AngleUnit headingUnit = AngleUnit.DEGREES;
-
-    private static final double SERVO1_POS_A = 0.0;
-    private static final double SERVO1_POS_B = -0.5;
-    private static final double SERVO2_POS_A = 1.0;
-    private static final double SERVO2_POS_B = 0.5;
 
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
@@ -124,14 +102,6 @@ public class RedTeleOp extends OpMode {
     final double MAX_AUTO_STRAFE= 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
     final double MAX_AUTO_TURN  = 0.3;
 
-    double targetHeading = 0.0;
-    boolean holdingHeading = false;
-
-    boolean targetFound     = false;    // Set to true when an AprilTag target is detected
-    double  drive           = 0;        // Desired forward power/speed (-1 to +1)
-    double  strafe          = 0;        // Desired strafe power/speed (-1 to +1)
-    double  turn            = 0;        // Desired turning power/speed (-1 to +1)
-
     boolean wheelsOn = false;
     boolean intakeOn = false;
 
@@ -143,12 +113,8 @@ public class RedTeleOp extends OpMode {
 
     boolean stuck = false;
 
-    double angler1Pos = 0.25;
-    double angler2Pos = 0.45;
 
-    double distance = 0;
-
-    double flyWheelMaxSpeed = 2800;
+    double flyWheelMaxSpeed = 2300;
     double flyWheelPower = 0.4;
     double intakePower = 0.7;
 
@@ -166,7 +132,7 @@ public class RedTeleOp extends OpMode {
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
         positions = pinpointDriver.getPosition();
-        flyWheel2 = hardwareMap.get(DcMotorEx.class, "flywheel2");
+        flyWheel = hardwareMap.get(DcMotorEx.class, "flyWheel");
 
         intake = hardwareMap.get(DcMotor.class, "intake");
 
@@ -175,7 +141,7 @@ public class RedTeleOp extends OpMode {
         frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
-        flyWheel2.setDirection(DcMotor.Direction.REVERSE);
+        flyWheel.setDirection(DcMotor.Direction.REVERSE);
 
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
 
@@ -191,7 +157,7 @@ public class RedTeleOp extends OpMode {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        flyWheel2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        flyWheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         imu = hardwareMap.get(IMU.class, "imu");
         // This needs to be changed to match the orientation on your robot
@@ -207,21 +173,17 @@ public class RedTeleOp extends OpMode {
         // Servos
         pusher1 = hardwareMap.get(Servo.class, "pusher1");
 
-        angler1 = hardwareMap.get(Servo.class, "angler1");
-        angler2 = hardwareMap.get(Servo.class, "angler2");
 
         // Start positions
         pusher1.setPosition(0.75);
-        angler1.setPosition(angler1Pos);
-        angler2.setPosition(angler2Pos);
 
-        flyWheel2.setVelocity(0.0);
+        flyWheel.setVelocity(0.0);
 
         intake.setPower(0.0);
 
         //adjust PID coefficients for flywheel motors to make it spin up faster
 //        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
-//        flyWheel2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+//        flyWheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
     }
 
@@ -280,17 +242,17 @@ public class RedTeleOp extends OpMode {
             wheelsOn = !wheelsOn;
         }
         if (wheelsOn) {
-            flyWheel2.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+            flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         } else {
-            flyWheel2.setVelocity(0.0);
+            flyWheel.setVelocity(0.0);
         }
 
         //shooting code
         if (gamepad1.rightBumperWasPressed()
-                && flyWheel2.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
+                && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
         ) {
             wheelWait.reset();
-            Log.d("Shot at wheel speed", "" + flyWheel2.getVelocity());
+            Log.d("Shot at wheel speed", "" + flyWheel.getVelocity());
         }
 
         if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
@@ -349,7 +311,7 @@ public class RedTeleOp extends OpMode {
         //debug
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
-        telemetry.addData("Flywheel speed", " " + Math.round(flyWheel2.getVelocity()));
+        telemetry.addData("Flywheel speed", " " + Math.round(flyWheel.getVelocity()));
         telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.90);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.update();
