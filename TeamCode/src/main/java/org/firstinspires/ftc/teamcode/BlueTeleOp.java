@@ -244,7 +244,7 @@ public class BlueTeleOp extends OpMode {
 
         //shooting code
         if (gamepad1.rightBumperWasPressed()
-            && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95
+                && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95 && flyWheel.getVelocity() <= flyWheelPower*flyWheelMaxSpeed*1.05
         ) {
             wheelWait.reset();
         }
@@ -380,5 +380,22 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("TurnCmd", String.format("%.2f", turnCmd));
 
         return turnCmd;
+    }
+
+    private double calculatePower() {
+        Pose2D position = pinpointDriver.getPosition();
+
+        double robotX = position.getX(DistanceUnit.INCH);
+        double robotY = position.getY(DistanceUnit.INCH);
+
+        double dx = 72 - robotX;
+        double dy = 72 - robotY;
+
+        double distance = Math.sqrt(dx*dx + dy*dy);
+
+        telemetry.addData("Distance", Math.round(distance));
+
+        double powerNeeded = -0.001074*distance*distance + 0.7438*distance - 21.5;
+        return powerNeeded;
     }
 }
