@@ -244,7 +244,7 @@ public class BlueTeleOp extends OpMode {
 
         //shooting code
         if (gamepad1.rightBumperWasPressed()
-                && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed*0.95 && flyWheel.getVelocity() <= flyWheelPower*flyWheelMaxSpeed*1.05
+                && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed && flyWheel.getVelocity() <= flyWheelPower*flyWheelMaxSpeed*1.05
         ) {
             wheelWait.reset();
         }
@@ -306,7 +306,7 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
         telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
         telemetry.addData("Flywheel speed", " " + Math.round(flyWheel.getVelocity()));
-        telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed*0.95);
+        telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.update();
     }
