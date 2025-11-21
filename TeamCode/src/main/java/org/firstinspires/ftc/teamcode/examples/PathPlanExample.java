@@ -29,8 +29,8 @@ import java.nio.file.Paths;
 @Config
 @Autonomous(name = "Path Planning Example", group = "Autonomous")
 public class PathPlanExample extends OpMode {
-    public double yOffset = -152.0; // mm
-    public double xOffset = 25.0;
+    public double yOffset = 152.0; // mm
+    public double xOffset = -25.0;
 
     public static int velocity;
     public static double tolerance;
@@ -50,7 +50,7 @@ public class PathPlanExample extends OpMode {
     DcMotorEx flywheel;
 
     double flyWheelMaxSpeed = 2300;
-    double flyWheelPower = 0.4;
+    double flyWheelPower = 0.6;
 
     DcMotor intake;
     boolean intakeOn = false;
@@ -75,18 +75,17 @@ public class PathPlanExample extends OpMode {
         flywheel = hardwareMap.get(DcMotorEx.class, "flyWheel");
 
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-        flywheel.setVelocity(0.0);
-
-        PIDFCoefficients adjustedPID = new PIDFCoefficients(10.0, 3.0, 5.0, 0.0);
-        flywheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+        flywheel.setDirection(DcMotor.Direction.REVERSE);
+//
+//        PIDFCoefficients adjustedPID = new PIDFCoefficients(8, 3.0, 5.0, 0.0);
+//        flywheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setPower(0.0);
 
         pusher1 = hardwareMap.get(Servo.class, "pusher1");
-        pusher1.setPosition(0.65);
+        pusher1.setPosition(0.75);
 
         PathServer.startServer();
     }
@@ -115,7 +114,6 @@ public class PathPlanExample extends OpMode {
     public void loop() {
         driveTrain.updatePosition();
         PathServer.setRobotPose(driveTrain.getPosition());
-        flywheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
         if (pauseTimeLeft <= 0) {
             driveTrain.drive();
             int nextPointIndex = driveTrain.getNextPointIndex();
@@ -133,12 +131,10 @@ public class PathPlanExample extends OpMode {
                         break;
                     case "shooterVelocity":
                         shooting = true;
-                        flywheel.setVelocity(currTag.value * flyWheelMaxSpeed);
                         break;
                     case "intake":
-                        intakeOn = true;
+                        shooting = false;
                         intake.setPower(currTag.value);
-                        driveTrain.setPositionDrive(positions[nextPointIndex - 1], velocity);
                         break;
 
                 }
@@ -146,17 +142,34 @@ public class PathPlanExample extends OpMode {
             }
         } else {
 
-            if (flywheel.getVelocity() < flyWheelPower*flyWheelMaxSpeed*0.95) {
-                pusherTimer.reset();
+            double targetVelocity = flyWheelPower * flyWheelMaxSpeed;
+            double velocity = flywheel.getVelocity();
+            boolean flywheelReady = velocity >= targetVelocity && velocity <= targetVelocity * 1.05;
+
+            if (shooting) {
+
+                if (!flywheelReady) {
+                    pusherTimer.reset();
+                    pusher1.setPosition(0.75);
+                } else {
+                    double t = pusherTimer.milliseconds();
+
+                    if (t == 0) {
+                        pusherTimer.reset();
+                        t = 1;
+                    }
+
+                    if (t > 0 && t <= 350) {
+                        pusher1.setPosition(0.35);
+                    } else if (t <= 600) {
+                        pusher1.setPosition(0.75);
+                    } else {
+
+                    }
+                }
             }
 
-            if (pusherTimer.milliseconds() >= 10 && pusherTimer.milliseconds() <= 500) {
-                pusher1.setPosition(0.35);
-            } else {
-                pusher1.setPosition(0.75);
-            }
-
-            driveTrain.setPositionDrive(positions[pausedIndex - 1], velocity);
+                    driveTrain.setPositionDrive(positions[pausedIndex - 1], velocity);
 
             pauseTimeLeft -= runtime.seconds() - lastTime;
             if (pauseTimeLeft <= 0) {
