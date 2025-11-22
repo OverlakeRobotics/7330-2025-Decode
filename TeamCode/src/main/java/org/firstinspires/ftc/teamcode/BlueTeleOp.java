@@ -255,6 +255,10 @@ public class BlueTeleOp extends OpMode {
             pusher1.setPosition(0.75);
         }
 
+//        if (gamepad1.right_trigger && flyWheel.getVelocity() <= 100) {
+//            flyWheel.setVelocity();
+//        }
+
         //flywheel power adjust
         if (gamepad1.dpadDownWasPressed()) {
             if (flyWheelPower <= 0.05) {
