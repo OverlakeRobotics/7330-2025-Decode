@@ -97,7 +97,7 @@ public class BlueTeleOp extends OpMode {
 
     final double MAX_AUTO_SPEED = 0.5;   //  Clip the approach speed to this max value (adjust for your robot)
     final double MAX_AUTO_STRAFE= 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
-    final double MAX_AUTO_TURN  = 0.75;
+    final double MAX_AUTO_TURN  = 0.3;
 
     boolean wheelsOn = false;
     boolean intakeOn = false;
@@ -177,8 +177,8 @@ public class BlueTeleOp extends OpMode {
         intake.setPower(0.0);
 
         //adjust PID coefficients for flywheel motors to make it spin up faster
-//        PIDFCoefficients adjustedPID = new PIDFCoefficients(7.5, 1.0, 0.5, 0.000186);
-//        flyWheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+        PIDFCoefficients adjustedPID = new PIDFCoefficients(500, 1.5, 5.0, 0.0);
+        flyWheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
     }
 
@@ -255,9 +255,9 @@ public class BlueTeleOp extends OpMode {
             pusher1.setPosition(0.75);
         }
 
-//        if (gamepad1.right_trigger && flyWheel.getVelocity() <= 100) {
-//            flyWheel.setVelocity();
-//        }
+        if (gamepad1.right_trigger > 0.1 && flyWheel.getVelocity() <= 100) {
+            flyWheel.setVelocity(-0.2 * flyWheelMaxSpeed);
+        }
 
         //flywheel power adjust
         if (gamepad1.dpadDownWasPressed()) {
@@ -294,7 +294,7 @@ public class BlueTeleOp extends OpMode {
         //AUTOAIM CODE
         //start angling to found tag
         if (gamepad1.leftBumperWasPressed()) {
-            autoaim = !autoaim;
+            autoaim = true;
         }
 
         double rotate;
@@ -377,6 +377,7 @@ public class BlueTeleOp extends OpMode {
 
         if (Math.abs(headingError) < 1.5) {
             turnCmd = 0.0;
+            autoaim = false;
         }
 
         telemetry.addData("AngleToHoop", String.format("%.1f°", desiredAngle));
