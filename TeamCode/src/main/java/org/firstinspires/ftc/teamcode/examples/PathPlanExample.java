@@ -189,14 +189,12 @@ public class PathPlanExample extends OpMode {
                 double t = shotTimer.milliseconds();
 
                 if (shotCount == 0) {
-                    if (t <= 200) {
-                        intakeOn = true;
-                    } else if (t > 200 && t <= 700) {
+                    if (t <= 500) {
                         intakeOn = false;
                         pusher1.setPosition(0.30);
-                    } else if (t > 700 && t <= 1200) {
+                    } else if (t > 500 && t <= 1000) {
                         pusher1.setPosition(0.75);
-                    } else if (t > 1200 && t <= 1700) {
+                    } else if (t > 1000 && t <= 1700) {
                         pusher1.setPosition(0.75);
                         intakeOn = true;
                     } else {
@@ -210,7 +208,12 @@ public class PathPlanExample extends OpMode {
                 else if (shotCount == 1) {
                     if (t <= 500) {
                         pusher1.setPosition(0.30);
+                        if (t > 350) {
+                            intakeReverse = true;
+                            intakeOn = false;
+                        }
                     } else if (t > 500 && t <= 1000) {
+                        intakeReverse = false;
                         pusher1.setPosition(0.75);
                     } else {
                         shotCount++;
@@ -220,16 +223,13 @@ public class PathPlanExample extends OpMode {
                     }
 
                 } else if (shotCount == 2) {
-                    if (t <= 100) {
-                        intakeReverse = true;
-                        intakeOn = false;
-                    } else if (t > 100 && t <= 500) {
+                    if (t <= 800) {
                         intakeOn = true;
                         intakeReverse = false;
-                    } else if (t > 500 && t <= 1000) {
+                    } else if (t > 800 && t <= 1300) {
                         intakeOn = false;
                         pusher1.setPosition(0.30);
-                    } else if (t > 1000 && t <= 1500) {
+                    } else if (t > 1300 && t <= 1800) {
                         pusher1.setPosition(0.75);
                     } else {
                         shotCount++;

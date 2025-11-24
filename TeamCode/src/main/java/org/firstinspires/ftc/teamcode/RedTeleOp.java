@@ -115,8 +115,8 @@ public class RedTeleOp extends OpMode {
 
 
     double flyWheelMaxSpeed = 2300;
-    double flyWheelPower = 0.4;
-    double intakePower = 0.7;
+    double flyWheelPower = 0.5;
+    double intakePower = 1.0;
 
     @Override
     public void init() {
@@ -209,8 +209,8 @@ public class RedTeleOp extends OpMode {
             intake.setPower(-1.0);
         } else if (intakeOn) {
             if (wheelsOn && intakeTime.milliseconds() >= 1500) {
-                intake.setPower(0.0);
-                intakeOn = false;
+//                intake.setPower(0.0);
+//                intakeOn = false;
             } else {
                 intake.setPower(intakePower);
             }
