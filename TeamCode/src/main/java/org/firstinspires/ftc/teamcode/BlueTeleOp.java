@@ -101,12 +101,17 @@ public class BlueTeleOp extends OpMode {
 
     boolean wheelsOn = false;
     boolean intakeOn = false;
+    boolean intakeReverse = false;
 
     boolean autoaim = false;
+
+    boolean burstActive = false;
+    int shotCount = 0;
 
     ElapsedTime wheelWait = new ElapsedTime(0);
     ElapsedTime stuckBall = new ElapsedTime(0);
     ElapsedTime intakeTime = new ElapsedTime(0);
+    ElapsedTime shotTimer = new ElapsedTime();
 
     boolean stuck = false;
 
@@ -188,71 +193,84 @@ public class BlueTeleOp extends OpMode {
         pinpointDriver.update();
         positions = pinpointDriver.getPosition();
 
-        //intake on/off
-        if (gamepad1.bWasPressed()) {
-            intakeOn = !intakeOn;
-            if (intakeOn) {
-                intakeTime.reset();
+        //intake code
+        if (!burstActive) {
+            if (gamepad1.bWasPressed()) {
+                intakeOn = !intakeOn;
+                intakeReverse = false;
+            }
+
+            if (gamepad1.y) {
+                intakeOn = false;
+                intakeReverse = true;
+            } else {
+                intakeReverse = false;
             }
         }
 
-        //spit balls out if stuck
-        if (gamepad1.y && !stuck) {
+
+        if (intakeReverse) {
             intake.setPower(-intakePower);
-            intakeOn = false;
-        } else if (stuck) {
-            intake.setPower(-1.0);
         } else if (intakeOn) {
-            if (wheelsOn && intakeTime.milliseconds() >= 1500) {
-//                intake.setPower(0.0);
-//                intakeOn = false;
-            } else {
-                intake.setPower(intakePower);
-            }
+            intake.setPower(intakePower);
         } else {
             intake.setPower(0.0);
         }
-        if (!stuck) {
-            stuckBall.reset();
-        } else {
-            intake.setPower(-1.0);
+
+
+        //3 cycle balls
+        double targetVelocity = flyWheelPower * flyWheelMaxSpeed;
+        double velocity = flyWheel.getVelocity();
+        boolean flywheelReady = velocity >= targetVelocity && velocity <= targetVelocity * 1.02;
+
+        if (flywheelReady && burstActive) {
+            runBurstCycle();
         }
-        if (gamepad1.xWasPressed() && !stuck) {
-            stuck = true;
-            intakeOn = false;
-        }
-        if (stuckBall.milliseconds() > 10 && stuckBall.milliseconds() <= 75) {
-            intake.setPower(-1.0);
-        }
-        if (stuckBall.milliseconds() > 75 && stuckBall.milliseconds() <= 225) {
-            intake.setPower(1.0);
-        }
-        if (stuckBall.milliseconds() > 225) {
-            stuck = false;
+
+        if (gamepad1.xWasPressed()) {
+            telemetry.addData("pressed", "starting cycle");
+            if (!burstActive) {
+                burstActive = true;
+                wheelsOn = true;
+                shotCount = 0;
+                shotTimer.reset();
+                flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+            } else {
+                burstActive = false;
+                shotCount = 0;
+                intakeOn = false;
+                intakeReverse = false;
+                pusher1.setPosition(0.75);
+            }
         }
 
 
         //flywheel on/off
-        if (gamepad1.aWasPressed()) {
-            wheelsOn = !wheelsOn;
-        }
-        if (wheelsOn) {
-            flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
-        } else {
-            flyWheel.setVelocity(0.0);
-        }
-
-        //shooting code
-        if (gamepad1.rightBumperWasPressed()
-                && flyWheel.getVelocity() >= flyWheelPower*flyWheelMaxSpeed && flyWheel.getVelocity() <= flyWheelPower*flyWheelMaxSpeed*1.05
-        ) {
-            wheelWait.reset();
+        if (!burstActive) {
+            if (gamepad1.aWasPressed()) {
+                wheelsOn = !wheelsOn;
+            }
+            if (wheelsOn) {
+                flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+            } else {
+                flyWheel.setVelocity(0.0);
+            }
         }
 
-        if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
-            pusher1.setPosition(0.35);
-        } else {
-            pusher1.setPosition(0.75);
+        //manual shooting code
+        if (!burstActive) {
+            if (gamepad1.rightBumperWasPressed()
+                    && flyWheel.getVelocity() >= flyWheelPower * flyWheelMaxSpeed
+                    && flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 1.05
+            ) {
+                wheelWait.reset();
+            }
+
+            if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
+                pusher1.setPosition(0.35);
+            } else {
+                pusher1.setPosition(0.75);
+            }
         }
 
         if (gamepad1.right_trigger > 0.1 && flyWheel.getVelocity() <= 100) {
@@ -312,6 +330,8 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("Flywheel speed", " " + Math.round(flyWheel.getVelocity()));
         telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
+        telemetry.addData("Cycling", burstActive);
+        telemetry.addData("Shots taken in cycle", shotCount);
         telemetry.update();
     }
 
@@ -402,5 +422,69 @@ public class BlueTeleOp extends OpMode {
 
         double powerNeeded = -0.001074*distance*distance + 0.7438*distance - 21.5;
         return powerNeeded;
+    }
+
+    private void runBurstCycle() {
+        double t = shotTimer.milliseconds();
+
+        if (shotCount == 0) {
+            if (t <= 500) {
+                intakeOn = false;
+                intakeReverse = false;
+                pusher1.setPosition(0.30);
+            } else if (t > 500 && t <= 1000) {
+                pusher1.setPosition(0.75);
+            } else if (t > 1000 && t <= 1500) {
+                pusher1.setPosition(0.75);
+                intakeOn = true;
+                intakeReverse = false;
+            } else {
+                shotCount++;
+                intakeOn = false;
+                intakeReverse = false;
+                shotTimer.reset();
+                return;
+            }
+        } else if (shotCount == 1) {
+            if (t <= 500) {
+                pusher1.setPosition(0.30);
+                if (t > 350) {
+                    intakeReverse = true;
+                    intakeOn = false;
+                }
+            } else if (t > 500 && t <= 1000) {
+                intakeReverse = false;
+                pusher1.setPosition(0.75);
+            } else {
+                shotCount++;
+                intakeOn = false;
+                intakeReverse = false;
+                shotTimer.reset();
+                return;
+            }
+        } else if (shotCount == 2) {
+            if (t <= 800) {
+                intakeOn = true;
+                intakeReverse = false;
+            } else if (t > 800 && t <= 1300) {
+                intakeOn = false;
+                pusher1.setPosition(0.30);
+            } else if (t > 1300 && t <= 1800) {
+                pusher1.setPosition(0.75);
+            } else {
+                shotCount++;
+                intakeOn = false;
+                intakeReverse = false;
+                shotTimer.reset();
+                return;
+            }
+        }
+
+        if (shotCount >= 3) {
+            burstActive = false;
+            intakeOn = false;
+            intakeReverse = false;
+            pusher1.setPosition(0.75);
+        }
     }
 }
