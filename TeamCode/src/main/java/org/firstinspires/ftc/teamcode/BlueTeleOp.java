@@ -82,6 +82,9 @@ public class BlueTeleOp extends OpMode {
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
 
+    VisionPortal visionPortal;
+    WebcamName webcam;
+
     double maxPower = 1.0;
     double maxSpeed = 4000;  // make this slower for outreaches
 
@@ -170,6 +173,11 @@ public class BlueTeleOp extends OpMode {
         RevHubOrientationOnRobot orientationOnRobot = new
                 RevHubOrientationOnRobot(logoDirection, usbDirection);
         imu.initialize(new IMU.Parameters(orientationOnRobot));
+
+        webcam = hardwareMap.get(WebcamName.class, "webcam");
+        visionPortal = new VisionPortal.Builder()
+                .setCamera(webcam)
+                .build();
 
         // Servos
         pusher1 = hardwareMap.get(Servo.class, "pusher1");
@@ -427,64 +435,26 @@ public class BlueTeleOp extends OpMode {
     private void runBurstCycle() {
         double t = shotTimer.milliseconds();
 
-        if (shotCount == 0) {
-            if (t <= 500) {
-                intakeOn = false;
-                intakeReverse = false;
-                pusher1.setPosition(0.30);
-            } else if (t > 500 && t <= 1000) {
-                pusher1.setPosition(0.75);
-            } else if (t > 1000 && t <= 1500) {
-                pusher1.setPosition(0.75);
-                intakeOn = true;
-                intakeReverse = false;
-            } else {
-                shotCount++;
-                intakeOn = false;
-                intakeReverse = false;
-                shotTimer.reset();
-                return;
-            }
-        } else if (shotCount == 1) {
-            if (t <= 500) {
-                pusher1.setPosition(0.30);
-                if (t > 350) {
-                    intakeReverse = true;
-                    intakeOn = false;
-                }
-            } else if (t > 500 && t <= 1000) {
-                intakeReverse = false;
-                pusher1.setPosition(0.75);
-            } else {
-                shotCount++;
-                intakeOn = false;
-                intakeReverse = false;
-                shotTimer.reset();
-                return;
-            }
-        } else if (shotCount == 2) {
-            if (t <= 800) {
-                intakeOn = true;
-                intakeReverse = false;
-            } else if (t > 800 && t <= 1300) {
-                intakeOn = false;
-                pusher1.setPosition(0.30);
-            } else if (t > 1300 && t <= 1800) {
-                pusher1.setPosition(0.75);
-            } else {
-                shotCount++;
-                intakeOn = false;
-                intakeReverse = false;
-                shotTimer.reset();
-                return;
-            }
-        }
-
-        if (shotCount >= 3) {
+        if (shotCount > 4) {
             burstActive = false;
+            pusher1.setPosition(0.75);
             intakeOn = false;
             intakeReverse = false;
-            pusher1.setPosition(0.75);
+        } else {
+            if (t <= 500) {
+                pusher1.setPosition(0.30);
+            } else if (t <= 1000) {
+                pusher1.setPosition(0.75);
+            } else if (t <= 1500) {
+                intakeOn = true;
+                pusher1.setPosition(0.75);
+            } else {
+                shotCount++;
+                intakeOn = false;
+                intakeReverse = false;
+                shotTimer.reset();
+                return;
+            }
         }
     }
 }
