@@ -67,8 +67,8 @@ public class BlueTeleOp extends OpMode {
 
     //servo declaration
     Servo pusher1;
-    public double yOffset = -152.0; // mm
-    public double xOffset = 25.0;
+    public double yOffset = 152.0; // mm
+    public double xOffset = -25.0;
 
     public static int velocity;
 
@@ -131,7 +131,7 @@ public class BlueTeleOp extends OpMode {
 
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, -64, -64, AngleUnit.DEGREES, 0);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 64, 64, AngleUnit.DEGREES, 0);
 
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
@@ -206,6 +206,9 @@ public class BlueTeleOp extends OpMode {
             if (gamepad1.bWasPressed()) {
                 intakeOn = !intakeOn;
                 intakeReverse = false;
+                if (intakeOn) {
+                    intakeTime.reset();
+                }
             }
 
             if (gamepad1.y) {
@@ -216,6 +219,12 @@ public class BlueTeleOp extends OpMode {
             }
         }
 
+        if (wheelsOn) {
+            if (intakeTime.milliseconds() >= 1500) {
+                intakeOn = false;
+                intakeTime.reset();
+            }
+        }
 
         if (intakeReverse) {
             intake.setPower(-intakePower);
@@ -257,6 +266,9 @@ public class BlueTeleOp extends OpMode {
         if (!burstActive) {
             if (gamepad1.aWasPressed()) {
                 wheelsOn = !wheelsOn;
+                if (wheelsOn) {
+                    intakeOn = false;
+                }
             }
             if (wheelsOn) {
                 flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
@@ -318,7 +330,6 @@ public class BlueTeleOp extends OpMode {
         }
 
         //AUTOAIM CODE
-        //start angling to found tag
         if (gamepad1.leftBumperWasPressed()) {
             autoaim = true;
         }
@@ -333,14 +344,13 @@ public class BlueTeleOp extends OpMode {
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -1 * rotate);
 
         //debug
-        telemetry.addData("Flywheel power", Math.round(flyWheelPower * 100) + "%");
-        telemetry.addData("Intake power", Math.round(intakePower * 100) + "%");
-        telemetry.addData("Flywheel speed", " " + Math.round(flyWheel.getVelocity()));
-        telemetry.addData("Required launch speed" , flyWheelPower*flyWheelMaxSpeed);
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
-        telemetry.addData("Cycling", burstActive);
-        telemetry.addData("Shots taken in cycle", shotCount);
+        telemetry.addData("Flywheel power", flyWheelPower);
+        telemetry.addData("Intake power", intakePower);
+        telemetry.addData("Speed", flyWheel.getVelocity());
+        telemetry.addData("Shots", shotCount);
         telemetry.update();
+
     }
 
     private void extracted() {
@@ -387,34 +397,6 @@ public class BlueTeleOp extends OpMode {
         backRightDrive.setVelocity(maxSpeed * (backRightPower / maxPower));
     }
 
-    private double angleToHoop() {
-        Pose2D position = pinpointDriver.getPosition();
-
-        double robotX = position.getX(DistanceUnit.INCH);
-        double robotY = position.getY(DistanceUnit.INCH);
-        double curAngle = position.getHeading(AngleUnit.DEGREES);
-
-        double dx = 72 - robotX;
-        double dy = 72 - robotY;
-
-        double desiredAngle = Math.toDegrees(Math.atan2(dy, dx)) - 90;
-        double headingError = AngleUnit.normalizeDegrees(desiredAngle - curAngle);
-
-        double turnCmd = headingError * TURN_GAIN;
-        turnCmd = Range.clip(turnCmd, -MAX_AUTO_TURN, MAX_AUTO_TURN);
-
-        if (Math.abs(headingError) < 1.5) {
-            turnCmd = 0.0;
-            autoaim = false;
-        }
-
-        telemetry.addData("AngleToHoop", String.format("%.1f°", desiredAngle));
-        telemetry.addData("HeadingError", String.format("%.1f°", headingError));
-        telemetry.addData("TurnCmd", String.format("%.2f", turnCmd));
-
-        return turnCmd;
-    }
-
     private double calculatePower() {
         Pose2D position = pinpointDriver.getPosition();
 
@@ -435,7 +417,7 @@ public class BlueTeleOp extends OpMode {
     private void runBurstCycle() {
         double t = shotTimer.milliseconds();
 
-        if (shotCount > 4) {
+        if (shotCount >= 3) {
             burstActive = false;
             pusher1.setPosition(0.75);
             intakeOn = false;
@@ -456,5 +438,47 @@ public class BlueTeleOp extends OpMode {
                 return;
             }
         }
+    }
+
+    private double angleToHoop() {
+
+        Pose2D pos = pinpointDriver.getPosition();
+
+        double x = pos.getX(DistanceUnit.INCH);
+        double y = pos.getY(DistanceUnit.INCH);
+        double heading = pos.getHeading(AngleUnit.DEGREES);
+
+        double hoopX = -65.6;
+        double hoopY = -65.6;
+
+        double dx = hoopX - x;
+        double dy = hoopY - y;
+
+        double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
+
+        double desired = AngleUnit.normalizeDegrees(frontAngle + 90);
+
+        double error = (AngleUnit.normalizeDegrees(desired - heading));
+
+        telemetry.addData("Desired Angle and Error", desired + " " + error);
+
+        if (Math.abs(error) - 180 < 1) {
+            autoaim = false;
+            return 0;
+        }
+
+        double normalized = Range.clip((Math.abs(error)-180) / 90.0, 0.0, 1.0);
+        double gain = normalized * normalized * normalized;
+
+        double kP = 0.02;
+        double kD = 0.0025;
+
+        double headingRate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+
+        double output = gain * (error * kP - headingRate * kD);
+
+        output = Range.clip(output, -0.75, 0.75);
+
+        return output;
     }
 }

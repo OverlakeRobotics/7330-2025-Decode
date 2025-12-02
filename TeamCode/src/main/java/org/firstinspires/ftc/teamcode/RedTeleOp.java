@@ -34,6 +34,8 @@ public class RedTeleOp extends OpMode {
     Servo pusher1;
 
     GoBildaPinpointDriver pinpointDriver;
+    public DistanceUnit distUnit = DistanceUnit.INCH;
+    public AngleUnit headingUnit = AngleUnit.DEGREES;
     IMU imu;
 
     VisionPortal visionPortal;
@@ -41,8 +43,8 @@ public class RedTeleOp extends OpMode {
 
     public Pose2D positions;
 
-    public double yOffset = -152.0;
-    public double xOffset = 25.0;
+    public double yOffset = 152.0;
+    public double xOffset = -25.0;
 
     double maxSpeed = 4000;
     double flyWheelMaxSpeed = 2300;
@@ -59,6 +61,7 @@ public class RedTeleOp extends OpMode {
     int shotCount = 0;
 
     ElapsedTime wheelWait = new ElapsedTime();
+    ElapsedTime intakeTime = new ElapsedTime(0);
     ElapsedTime shotTimer = new ElapsedTime();
 
     @Override
@@ -100,7 +103,7 @@ public class RedTeleOp extends OpMode {
         pinpointDriver.setOffsets(xOffset, yOffset);
 
         // RED start position
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, -64, 64, AngleUnit.DEGREES, 0);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 64, -64, AngleUnit.DEGREES, 0);
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
         positions = pinpointDriver.getPosition();
@@ -136,6 +139,9 @@ public class RedTeleOp extends OpMode {
             if (gamepad1.bWasPressed()) {
                 intakeOn = !intakeOn;
                 intakeReverse = false;
+                if (intakeOn) {
+                    intakeTime.reset();
+                }
             }
 
             if (gamepad1.y) {
@@ -143,6 +149,13 @@ public class RedTeleOp extends OpMode {
                 intakeReverse = true;
             } else {
                 intakeReverse = false;
+            }
+        }
+
+        if (wheelsOn) {
+            if (intakeTime.milliseconds() >= 1500) {
+                intakeOn = false;
+                intakeTime.reset();
             }
         }
 
@@ -172,6 +185,9 @@ public class RedTeleOp extends OpMode {
 
         if (!burstActive && gamepad1.aWasPressed()) {
             wheelsOn = !wheelsOn;
+            if (wheelsOn) {
+                intakeOn = false;
+            }
         }
 
         if (wheelsOn) flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
@@ -197,30 +213,41 @@ public class RedTeleOp extends OpMode {
         }
 
 
-        if (gamepad1.dpadDownWasPressed())
-            flyWheelPower = Math.max(0, flyWheelPower - 0.1);
+        //adjust intake power
+        if (gamepad1.dpadLeftWasPressed()) {
+            if (intakePower <= 0.05) {
+                intakePower = 0.0;
+            } else {
+                intakePower -= 0.1;
+            }
+        }
+        if (gamepad1.dpadRightWasPressed()) {
+            if (intakePower >= 0.95) {
+                intakePower = 1.0;
+            } else {
+                intakePower += 0.1;
+            }
+        }
 
-        if (gamepad1.dpadUpWasPressed())
-            flyWheelPower = Math.min(1.0, flyWheelPower + 0.1);
+        //AUTOAIM CODE
+        if (gamepad1.leftBumperWasPressed()) {
+            autoaim = true;
+        }
 
-        if (gamepad1.dpadLeftWasPressed())
-            intakePower = Math.max(0, intakePower - 0.1);
-
-        if (gamepad1.dpadRightWasPressed())
-            intakePower = Math.min(1.0, intakePower + 0.1);
-
-
-        if (gamepad1.leftBumperWasPressed()) autoaim = true;
-
-        double rotate = autoaim ? angleToHoop() : gamepad1.right_stick_x;
+        double rotate;
+        if (autoaim) {
+            rotate = angleToHoop();
+        } else {
+            rotate = gamepad1.right_stick_x;
+        }
 
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -rotate);
 
-
+        //debug
+        telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.addData("Flywheel power", flyWheelPower);
         telemetry.addData("Intake power", intakePower);
         telemetry.addData("Speed", flyWheel.getVelocity());
-        telemetry.addData("Cycling", burstActive);
         telemetry.addData("Shots", shotCount);
         telemetry.update();
     }
@@ -229,7 +256,7 @@ public class RedTeleOp extends OpMode {
     private void runBurstCycle() {
         double t = shotTimer.milliseconds();
 
-        if (shotCount > 4) {
+        if (shotCount >= 3) {
             burstActive = false;
             pusher1.setPosition(0.75);
             intakeOn = false;
@@ -268,22 +295,44 @@ public class RedTeleOp extends OpMode {
     }
 
     private double angleToHoop() {
+
         Pose2D pos = pinpointDriver.getPosition();
 
         double x = pos.getX(DistanceUnit.INCH);
         double y = pos.getY(DistanceUnit.INCH);
         double heading = pos.getHeading(AngleUnit.DEGREES);
 
-        double dx = 72 - x;
-        double dy = -72 - y;
+        double hoopX = -65.6;
+        double hoopY = 65.6;
 
-        double desired = Math.toDegrees(Math.atan2(dy, dx)) - 90;
-        double error = AngleUnit.normalizeDegrees(desired - heading);
+        double dx = hoopX - x;
+        double dy = hoopY - y;
 
-        double turnCmd = Range.clip(error * 0.006, -0.3, 0.3);
+        double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
 
-        if (Math.abs(error) < 1.5) autoaim = false;
+        double desired = AngleUnit.normalizeDegrees(frontAngle + 90);
 
-        return turnCmd;
+        double error = (AngleUnit.normalizeDegrees(desired - heading));
+
+        telemetry.addData("Desired Angle and Error", desired + " " + error);
+
+        if (Math.abs(error) - 180 < 1) {
+            autoaim = false;
+            return 0;
+        }
+
+        double normalized = Range.clip((Math.abs(error)-180)/ 90.0, 0.0, 1.0);
+        double gain = normalized * normalized * normalized;
+
+        double kP = 0.02;
+        double kD = 0.0025;
+
+        double headingRate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+
+        double output = gain * (error * kP - headingRate * kD);
+
+        output = Range.clip(output, -0.75, 0.75);
+
+        return output;
     }
 }
