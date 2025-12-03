@@ -201,6 +201,8 @@ public class BlueTeleOp extends OpMode {
         pinpointDriver.update();
         positions = pinpointDriver.getPosition();
 
+        flyWheelPower = computeShooterPowerAuto();
+
         //intake code
         if (!burstActive) {
             if (gamepad1.bWasPressed()) {
@@ -298,20 +300,20 @@ public class BlueTeleOp extends OpMode {
         }
 
         //flywheel power adjust
-        if (gamepad1.dpadDownWasPressed()) {
-            if (flyWheelPower <= 0.05) {
-                flyWheelPower = 0.0;
-            } else {
-                flyWheelPower -= 0.1;
-            }
-        }
-        if (gamepad1.dpadUpWasPressed()) {
-            if (flyWheelPower >= 0.95) {
-                flyWheelPower = 1.0;
-            } else {
-                flyWheelPower += 0.1;
-            }
-        }
+//        if (gamepad1.dpadDownWasPressed()) {
+//            if (flyWheelPower <= 0.05) {
+//                flyWheelPower = 0.0;
+//            } else {
+//                flyWheelPower -= 0.1;
+//            }
+//        }
+//        if (gamepad1.dpadUpWasPressed()) {
+//            if (flyWheelPower >= 0.95) {
+//                flyWheelPower = 1.0;
+//            } else {
+//                flyWheelPower += 0.1;
+//            }
+//        }
 
         //adjust intake power
         if (gamepad1.dpadLeftWasPressed()) {
@@ -397,23 +399,6 @@ public class BlueTeleOp extends OpMode {
         backRightDrive.setVelocity(maxSpeed * (backRightPower / maxPower));
     }
 
-    private double calculatePower() {
-        Pose2D position = pinpointDriver.getPosition();
-
-        double robotX = position.getX(DistanceUnit.INCH);
-        double robotY = position.getY(DistanceUnit.INCH);
-
-        double dx = 72 - robotX;
-        double dy = 72 - robotY;
-
-        double distance = Math.sqrt(dx*dx + dy*dy);
-
-        telemetry.addData("Distance", Math.round(distance));
-
-        double powerNeeded = -0.001074*distance*distance + 0.7438*distance - 21.5;
-        return powerNeeded;
-    }
-
     private void runBurstCycle() {
         double t = shotTimer.milliseconds();
 
@@ -440,6 +425,35 @@ public class BlueTeleOp extends OpMode {
         }
     }
 
+    private double computeShooterPowerAuto() {
+        Pose2D pos = pinpointDriver.getPosition();
+
+        double x = pos.getX(DistanceUnit.INCH);
+        double y = pos.getY(DistanceUnit.INCH);
+
+        // RED hoop location – adjust if this is wrong
+        double hoopX = -64;
+        double hoopY = -64;
+
+        double dx = hoopX - x;
+        double dy = hoopY - y;
+
+        double distanceInches = Math.hypot(dx, dy);
+        double distanceFeet = distanceInches / 12.0;
+
+        double a = -0.0019047619;
+        double b =  0.0676190476;
+        double c =  0.1628571429;
+
+        double power = a * distanceFeet * distanceFeet + b * distanceFeet + c;
+
+        telemetry.addData("Shooter distance (ft)", distanceFeet);
+        telemetry.addData("Shooter auto power", power);
+
+        return Range.clip(power, 0.0, 1.0);
+    }
+
+
     private double angleToHoop() {
 
         Pose2D pos = pinpointDriver.getPosition();
@@ -448,37 +462,46 @@ public class BlueTeleOp extends OpMode {
         double y = pos.getY(DistanceUnit.INCH);
         double heading = pos.getHeading(AngleUnit.DEGREES);
 
-        double hoopX = -65.6;
-        double hoopY = -65.6;
+        double hoopX = -63;
+        double hoopY = -63;
 
         double dx = hoopX - x;
         double dy = hoopY - y;
 
         double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
 
-        double desired = AngleUnit.normalizeDegrees(frontAngle + 90);
+        double desired = AngleUnit.normalizeDegrees(frontAngle - 90);
 
-        double error = (AngleUnit.normalizeDegrees(desired - heading));
+        // raw error
+        double error = AngleUnit.normalizeDegrees(heading - desired);
 
-        telemetry.addData("Desired Angle and Error", desired + " " + error);
+        // SHIFT error so aligned = 180° → controller sees aligned = 0°
+        telemetry.addData("Desired", desired);
+        telemetry.addData("Error", error);
 
-        if (Math.abs(error) - 180 < 1) {
+        // stop if aligned
+        if (Math.abs(error) < 0.5) {
             autoaim = false;
             return 0;
         }
 
-        double normalized = Range.clip((Math.abs(error)-180) / 90.0, 0.0, 1.0);
-        double gain = normalized * normalized * normalized;
+        //normal
+        double normalized = Range.clip(Math.abs(error) / 90.0, 0.0, 1.0);
+        double gain = Math.pow(normalized, 1.2);
 
-        double kP = 0.02;
-        double kD = 0.0025;
-
+        double kP = 0.04;
+        double kD = 0.0018;
         double headingRate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
 
         double output = gain * (error * kP - headingRate * kD);
+
+        if (Math.abs(error) < 12 && Math.abs(output) < 0.18) {
+            output = 0.18 * Math.signum(output);
+        }
 
         output = Range.clip(output, -0.75, 0.75);
 
         return output;
     }
+
 }
