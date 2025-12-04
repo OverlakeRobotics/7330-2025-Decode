@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import android.util.Log;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.rev.RevBlinkinLedDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -63,6 +64,9 @@ public class RedTeleOp extends OpMode {
     ElapsedTime wheelWait = new ElapsedTime();
     ElapsedTime intakeTime = new ElapsedTime(0);
     ElapsedTime shotTimer = new ElapsedTime();
+
+    private RevBlinkinLedDriver ledDriver;
+    private RevBlinkinLedDriver.BlinkinPattern curPattern;
 
     @Override
     public void init() {
@@ -127,6 +131,11 @@ public class RedTeleOp extends OpMode {
 
         flyWheel.setVelocity(0);
         intake.setPower(0);
+
+        //LED driver init
+        ledDriver = hardwareMap.get(RevBlinkinLedDriver.class, "led");
+        curPattern = RevBlinkinLedDriver.BlinkinPattern.RED;
+        ledDriver.setPattern(curPattern);
     }
 
     @Override
@@ -136,6 +145,9 @@ public class RedTeleOp extends OpMode {
         positions = pinpointDriver.getPosition();
 
         flyWheelPower = computeShooterPowerAuto();
+
+        curPattern = interpolateLED();
+        ledDriver.setPattern(curPattern);
 
         if (!burstActive) {
             if (gamepad1.bWasPressed()) {
@@ -399,5 +411,23 @@ public class RedTeleOp extends OpMode {
         return output;
     }
 
-
+    public RevBlinkinLedDriver.BlinkinPattern interpolateLED() {
+        if (flyWheel.getVelocity() == 0) {
+            return RevBlinkinLedDriver.BlinkinPattern.RED;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.15) {
+            return RevBlinkinLedDriver.BlinkinPattern.RED;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.35) {
+            return RevBlinkinLedDriver.BlinkinPattern.RED_ORANGE;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.5) {
+            return RevBlinkinLedDriver.BlinkinPattern.ORANGE;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.75) {
+            return RevBlinkinLedDriver.BlinkinPattern.YELLOW;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.95) {
+            return RevBlinkinLedDriver.BlinkinPattern.LAWN_GREEN;
+        } else if (flyWheel.getVelocity() >= flyWheelPower * flyWheelMaxSpeed) {
+            return RevBlinkinLedDriver.BlinkinPattern.GREEN;
+        } else {
+            return RevBlinkinLedDriver.BlinkinPattern.GREEN;
+        }
+    }
 }

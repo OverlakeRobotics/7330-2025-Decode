@@ -31,6 +31,7 @@ package org.firstinspires.ftc.teamcode;
 import android.util.Log;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.rev.RevBlinkinLedDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -94,13 +95,13 @@ public class BlueTeleOp extends OpMode {
     //  Set the GAIN constants to control the relationship between the measured position error, and how much power is
     //  applied to the drive motors to correct the error.
     //  Drive = Error * Gain    Make these values smaller for smoother control, or larger for a more aggressive response.
-    final double SPEED_GAIN  =  0.02  ;   //  Forward Speed Control "Gain". e.g. Ramp up to 50% power at a 25 inch error.   (0.50 / 25.0)
-    final double STRAFE_GAIN =  0.015 ;   //  Strafe Speed Control "Gain".  e.g. Ramp up to 37% power at a 25 degree Yaw error.   (0.375 / 25.0)
-    final double TURN_GAIN   =  0.006  ;   //  Turn Control "Gain".  e.g. Ramp up to 25% power at a 25 degree error. (0.25 / 25.0)
+    final double SPEED_GAIN = 0.02;   //  Forward Speed Control "Gain". e.g. Ramp up to 50% power at a 25 inch error.   (0.50 / 25.0)
+    final double STRAFE_GAIN = 0.015;   //  Strafe Speed Control "Gain".  e.g. Ramp up to 37% power at a 25 degree Yaw error.   (0.375 / 25.0)
+    final double TURN_GAIN = 0.006;   //  Turn Control "Gain".  e.g. Ramp up to 25% power at a 25 degree error. (0.25 / 25.0)
 
     final double MAX_AUTO_SPEED = 0.5;   //  Clip the approach speed to this max value (adjust for your robot)
-    final double MAX_AUTO_STRAFE= 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
-    final double MAX_AUTO_TURN  = 0.3;
+    final double MAX_AUTO_STRAFE = 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
+    final double MAX_AUTO_TURN = 0.3;
 
     boolean wheelsOn = false;
     boolean intakeOn = false;
@@ -116,7 +117,8 @@ public class BlueTeleOp extends OpMode {
     ElapsedTime intakeTime = new ElapsedTime(0);
     ElapsedTime shotTimer = new ElapsedTime();
 
-    boolean stuck = false;
+    private RevBlinkinLedDriver ledDriver;
+    private RevBlinkinLedDriver.BlinkinPattern curPattern;
 
     double flyWheelMaxSpeed = 2300;
     double flyWheelPower = 0.5;
@@ -193,6 +195,10 @@ public class BlueTeleOp extends OpMode {
         PIDFCoefficients adjustedPID = new PIDFCoefficients(500, 1.5, 5.0, 0.0);
         flyWheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
+        //LED driver init
+        ledDriver = hardwareMap.get(RevBlinkinLedDriver.class, "led");
+        curPattern = RevBlinkinLedDriver.BlinkinPattern.BLUE;
+        ledDriver.setPattern(curPattern);
     }
 
     @Override
@@ -202,6 +208,10 @@ public class BlueTeleOp extends OpMode {
         positions = pinpointDriver.getPosition();
 
         flyWheelPower = computeShooterPowerAuto();
+
+        curPattern = interpolateLED();
+        ledDriver.setPattern(curPattern);
+
 
         //intake code
         if (!burstActive) {
@@ -442,8 +452,8 @@ public class BlueTeleOp extends OpMode {
         double distanceFeet = distanceInches / 12.0;
 
         double a = -0.0019047619;
-        double b =  0.0676190476;
-        double c =  0.1628571429;
+        double b = 0.0676190476;
+        double c = 0.1628571429;
 
         double power = a * distanceFeet * distanceFeet + b * distanceFeet + c;
 
@@ -502,6 +512,26 @@ public class BlueTeleOp extends OpMode {
         output = Range.clip(output, -0.75, 0.75);
 
         return output;
+    }
+
+    public RevBlinkinLedDriver.BlinkinPattern interpolateLED() {
+        if (flyWheel.getVelocity() == 0) {
+            return RevBlinkinLedDriver.BlinkinPattern.BLUE;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.15) {
+            return RevBlinkinLedDriver.BlinkinPattern.RED;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.35) {
+            return RevBlinkinLedDriver.BlinkinPattern.RED_ORANGE;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.5) {
+            return RevBlinkinLedDriver.BlinkinPattern.ORANGE;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.75) {
+            return RevBlinkinLedDriver.BlinkinPattern.YELLOW;
+        } else if (flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 0.95) {
+            return RevBlinkinLedDriver.BlinkinPattern.LAWN_GREEN;
+        } else if (flyWheel.getVelocity() >= flyWheelPower * flyWheelMaxSpeed) {
+            return RevBlinkinLedDriver.BlinkinPattern.GREEN;
+        } else {
+            return RevBlinkinLedDriver.BlinkinPattern.GREEN;
+        }
     }
 
 }
