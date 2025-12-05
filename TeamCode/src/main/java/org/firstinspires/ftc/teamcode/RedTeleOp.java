@@ -386,7 +386,7 @@ public class RedTeleOp extends OpMode {
         telemetry.addData("Error", error);
 
         // stop if aligned
-        if (Math.abs(error) < 0.5) {
+        if (Math.abs(error) < 1.0) {
             autoaim = false;
             return 0;
         }
