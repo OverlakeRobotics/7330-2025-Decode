@@ -1,31 +1,3 @@
-/* Copyright (c) 2025 FIRST. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without modification,
- * are permitted (subject to the limitations in the disclaimer below) provided that
- * the following conditions are met:
- *
- * Redistributions of source code must retain the above copyright notice, this list
- * of conditions and the following disclaimer.
- *
- * Redistributions in binary form must reproduce the above copyright notice, this
- * list of conditions and the following disclaimer in the documentation and/or
- * other materials provided with the distribution.
- *
- * Neither the name of FIRST nor the names of its contributors may be used to endorse or
- * promote products derived from this software without specific prior written permission.
- *
- * NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY THIS
- * LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
- * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
- * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
- * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
- * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
 package org.firstinspires.ftc.teamcode;
 
 import android.util.Log;
@@ -43,116 +15,71 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.drivers.GoBildaPinpointDriver;
-import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 @TeleOp(name = "Blue TeleOp", group = "Robot")
-
 public class BlueTeleOp extends OpMode {
-    // This declares the four motors needed
+    //drivetrain
     DcMotorEx frontLeftDrive;
     DcMotorEx frontRightDrive;
     DcMotorEx backLeftDrive;
     DcMotorEx backRightDrive;
+    double maxSpeed = 4000;
 
+    //shooter components
     DcMotorEx flyWheel;
-
-    DcMotor intake;
-
-    //servo declaration
     Servo pusher1;
+
+    double flyWheelMaxSpeed = 2300;
+    double flyWheelPower = 0.5;
+    boolean wheelsOn = false;
+    ElapsedTime wheelWait = new ElapsedTime(0);
+
+    //intake
+    DcMotor intake;
+    double intakePower = 1.0;
+    boolean intakeOn = false;
+    boolean intakeReverse = false;
+    ElapsedTime intakeTime = new ElapsedTime(0);
+
+    //odometry
+    GoBildaPinpointDriver pinpointDriver;
+    public Pose2D positions;
     public double yOffset = 152.0; // mm
     public double xOffset = -25.0;
-
-    public static int velocity;
-
-    public Pose2D positions;
-
-    GoBildaPinpointDriver pinpointDriver;
 
     public DistanceUnit distUnit = DistanceUnit.INCH;
     public AngleUnit headingUnit = AngleUnit.DEGREES;
 
-    // This declares the IMU needed to get the current direction the robot is facing
+    //imu to get robot direction and for field-relative drive if needed in the future
     IMU imu;
 
-    VisionPortal visionPortal;
-    WebcamName webcam;
-
-    double maxPower = 1.0;
-    double maxSpeed = 4000;  // make this slower for outreaches
-
-    // Adjust these numbers to suit your robot.
-    final double DESIRED_DISTANCE = 12.0; //  this is how close the camera should get to the target (inches)
-
-    //  Set the GAIN constants to control the relationship between the measured position error, and how much power is
-    //  applied to the drive motors to correct the error.
-    //  Drive = Error * Gain    Make these values smaller for smoother control, or larger for a more aggressive response.
-    final double SPEED_GAIN = 0.02;   //  Forward Speed Control "Gain". e.g. Ramp up to 50% power at a 25 inch error.   (0.50 / 25.0)
-    final double STRAFE_GAIN = 0.015;   //  Strafe Speed Control "Gain".  e.g. Ramp up to 37% power at a 25 degree Yaw error.   (0.375 / 25.0)
-    final double TURN_GAIN = 0.006;   //  Turn Control "Gain".  e.g. Ramp up to 25% power at a 25 degree error. (0.25 / 25.0)
-
-    final double MAX_AUTO_SPEED = 0.5;   //  Clip the approach speed to this max value (adjust for your robot)
-    final double MAX_AUTO_STRAFE = 0.5;   //  Clip the strafing speed to this max value (adjust for your robot)
-    final double MAX_AUTO_TURN = 0.3;
-
-    boolean wheelsOn = false;
-    boolean intakeOn = false;
-    boolean intakeReverse = false;
-
+    //automations
     boolean autoaim = false;
-
+    double hoopX = -65;
+    double hoopY = -65;
     boolean burstActive = false;
     int shotCount = 0;
-
-    ElapsedTime wheelWait = new ElapsedTime(0);
-    ElapsedTime stuckBall = new ElapsedTime(0);
-    ElapsedTime intakeTime = new ElapsedTime(0);
     ElapsedTime shotTimer = new ElapsedTime();
 
+    //LEDs
     private RevBlinkinLedDriver ledDriver;
     private RevBlinkinLedDriver.BlinkinPattern curPattern;
 
-    double flyWheelMaxSpeed = 2300;
-    double flyWheelPower = 0.5;
-    double intakePower = 1.0;
-
     @Override
     public void init() {
+        // drivetrain
         frontLeftDrive = hardwareMap.get(DcMotorEx.class, "frontLeft");
         frontRightDrive = hardwareMap.get(DcMotorEx.class, "frontRight");
         backLeftDrive = hardwareMap.get(DcMotorEx.class, "backLeft");
         backRightDrive = hardwareMap.get(DcMotorEx.class, "backRight");
 
-        pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
-        pinpointDriver.setOffsets(xOffset, yOffset);
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 64, 64, AngleUnit.DEGREES, 0);
-
-        pinpointDriver.setPosition(initialPos);
-        pinpointDriver.initialize();
-        positions = pinpointDriver.getPosition();
-        flyWheel = hardwareMap.get(DcMotorEx.class, "flyWheel");
-
-        intake = hardwareMap.get(DcMotor.class, "intake");
-
-        // We set the left motors in reverse which is needed for drive trains where the left
-        // motors are opposite to the right ones.
         frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
-        flyWheel.setDirection(DcMotor.Direction.REVERSE);
-
-        intake.setDirection(DcMotorSimple.Direction.REVERSE);
-
-        // This uses RUN_USING_ENCODER to be more accurate.   If you don't have the encoder
-        // wires, you should remove these
         frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -163,37 +90,42 @@ public class BlueTeleOp extends OpMode {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+        //flywheel
+        flyWheel = hardwareMap.get(DcMotorEx.class, "flyWheel");
+        flyWheel.setDirection(DcMotor.Direction.REVERSE);
         flyWheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        imu = hardwareMap.get(IMU.class, "imu");
-        // This needs to be changed to match the orientation on your robot
-        RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
-                RevHubOrientationOnRobot.LogoFacingDirection.UP;
-        RevHubOrientationOnRobot.UsbFacingDirection usbDirection =
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
-
-        RevHubOrientationOnRobot orientationOnRobot = new
-                RevHubOrientationOnRobot(logoDirection, usbDirection);
-        imu.initialize(new IMU.Parameters(orientationOnRobot));
-
-        webcam = hardwareMap.get(WebcamName.class, "webcam");
-        visionPortal = new VisionPortal.Builder()
-                .setCamera(webcam)
-                .build();
-
-        // Servos
-        pusher1 = hardwareMap.get(Servo.class, "pusher1");
-
-        // Start positions
-        pusher1.setPosition(0.75);
-
-        flyWheel.setVelocity(0.0);
-
-        intake.setPower(0.0);
-
-        //adjust PID coefficients for flywheel motors to make it spin up faster
         PIDFCoefficients adjustedPID = new PIDFCoefficients(500, 1.5, 5.0, 0.0);
         flyWheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
+
+        flyWheel.setVelocity(0);
+
+        //intake
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        intake.setPower(0);
+
+        //servo
+        pusher1 = hardwareMap.get(Servo.class, "pusher1");
+        pusher1.setPosition(0.75);
+
+        //pinpoint odometry
+        pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpointDriver.setOffsets(xOffset, yOffset);
+        //RED start position
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 64, 64, AngleUnit.DEGREES, 0);
+        pinpointDriver.setPosition(initialPos);
+        pinpointDriver.initialize();
+        positions = pinpointDriver.getPosition();
+
+        // IMU
+        imu = hardwareMap.get(IMU.class, "imu");
+        RevHubOrientationOnRobot orientationOnRobot = new
+                RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP,
+                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD);
+
+        imu.initialize(new IMU.Parameters(orientationOnRobot));
 
         //LED driver init
         ledDriver = hardwareMap.get(RevBlinkinLedDriver.class, "led");
@@ -203,15 +135,16 @@ public class BlueTeleOp extends OpMode {
 
     @Override
     public void loop() {
-
+        //update pinpoint
         pinpointDriver.update();
         positions = pinpointDriver.getPosition();
 
+        //autocompute flywheel power using odometry
         flyWheelPower = computeShooterPowerAuto();
 
+        //update LED pattern
         curPattern = interpolateLED();
         ledDriver.setPattern(curPattern);
-
 
         //intake code
         if (!burstActive) {
@@ -350,7 +283,7 @@ public class BlueTeleOp extends OpMode {
         if (autoaim) {
             rotate = angleToHoop();
         } else {
-            rotate = gamepad1.right_stick_x;
+            rotate = gamepad1.right_stick_x * 0.7;
         }
 
         drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -1 * rotate);
@@ -360,13 +293,7 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("Flywheel power", flyWheelPower);
         telemetry.addData("Intake power", intakePower);
         telemetry.addData("Speed", flyWheel.getVelocity());
-        telemetry.addData("Shots", shotCount);
         telemetry.update();
-
-    }
-
-    private void extracted() {
-        stuckBall.reset();
     }
 
     // This routine drives the robot field relative
@@ -389,24 +316,18 @@ public class BlueTeleOp extends OpMode {
 
     // Thanks to FTC16072 for sharing this code!!
     public void drive(double forward, double right, double rotate) {
-        // This calculates the power needed for each wheel based on the amount of forward,
-        // strafe right, and rotate
+        double fl = forward + right + rotate;
+        double fr = forward - right - rotate;
+        double br = forward + right - rotate;
+        double bl = forward - right + rotate;
 
-        maxPower = 1.0;
-        double frontLeftPower = forward + right + rotate;
-        double frontRightPower = forward - right - rotate;
-        double backRightPower = forward + right - rotate;
-        double backLeftPower = forward - right + rotate;
+        double max = Math.max(Math.max(Math.abs(fl), Math.abs(fr)), Math.max(Math.abs(br), Math.abs(bl)));
+        if (max < 1) max = 1;
 
-        maxPower = Math.max(maxPower, Math.abs(frontLeftPower));
-        maxPower = Math.max(maxPower, Math.abs(frontRightPower));
-        maxPower = Math.max(maxPower, Math.abs(backRightPower));
-        maxPower = Math.max(maxPower, Math.abs(backLeftPower));
-
-        frontLeftDrive.setVelocity(maxSpeed * (frontLeftPower / maxPower));
-        frontRightDrive.setVelocity(maxSpeed * (frontRightPower / maxPower));
-        backLeftDrive.setVelocity(maxSpeed * (backLeftPower / maxPower));
-        backRightDrive.setVelocity(maxSpeed * (backRightPower / maxPower));
+        frontLeftDrive.setVelocity(maxSpeed * (fl / max));
+        frontRightDrive.setVelocity(maxSpeed * (fr / max));
+        backRightDrive.setVelocity(maxSpeed * (br / max));
+        backLeftDrive.setVelocity(maxSpeed * (bl / max));
     }
 
     private void runBurstCycle() {
@@ -441,10 +362,6 @@ public class BlueTeleOp extends OpMode {
         double x = pos.getX(DistanceUnit.INCH);
         double y = pos.getY(DistanceUnit.INCH);
 
-        // RED hoop location – adjust if this is wrong
-        double hoopX = -64;
-        double hoopY = -64;
-
         double dx = hoopX - x;
         double dy = hoopY - y;
 
@@ -465,43 +382,38 @@ public class BlueTeleOp extends OpMode {
 
 
     private double angleToHoop() {
-
         Pose2D pos = pinpointDriver.getPosition();
-
         double x = pos.getX(DistanceUnit.INCH);
         double y = pos.getY(DistanceUnit.INCH);
-        double heading = pos.getHeading(AngleUnit.DEGREES);
-
-        double hoopX = -63;
-        double hoopY = -63;
+        double heading = pos.getHeading(headingUnit);
 
         double dx = hoopX - x;
         double dy = hoopY - y;
 
+        //heading difference to hoop
         double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
 
+        //desired angle
         double desired = AngleUnit.normalizeDegrees(frontAngle - 90);
 
-        // raw error
+        //current heading difference
         double error = AngleUnit.normalizeDegrees(heading - desired);
 
-        // SHIFT error so aligned = 180° → controller sees aligned = 0°
         telemetry.addData("Desired", desired);
         telemetry.addData("Error", error);
 
-        // stop if aligned
         if (Math.abs(error) < 1.0) {
             autoaim = false;
             return 0;
         }
 
-        //normal
+        //interpolate speed as getting closer to desired heading
         double normalized = Range.clip(Math.abs(error) / 90.0, 0.0, 1.0);
         double gain = Math.pow(normalized, 1.2);
 
         double kP = 0.04;
         double kD = 0.0018;
-        double headingRate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+        double headingRate = imu.getRobotAngularVelocity(headingUnit).zRotationRate;
 
         double output = gain * (error * kP - headingRate * kD);
 
@@ -509,7 +421,7 @@ public class BlueTeleOp extends OpMode {
             output = 0.18 * Math.signum(output);
         }
 
-        output = Range.clip(output, -0.75, 0.75);
+        output = Range.clip(output, -0.9, 0.9);
 
         return output;
     }

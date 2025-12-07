@@ -15,62 +15,63 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.drivers.GoBildaPinpointDriver;
 
-import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-
 
 @TeleOp(name = "Red TeleOp", group = "Robot")
 public class RedTeleOp extends OpMode {
+    //drivetrain
+    DcMotorEx frontLeftDrive;
+    DcMotorEx frontRightDrive;
+    DcMotorEx backLeftDrive;
+    DcMotorEx backRightDrive;
+    double maxSpeed = 4000;
 
-    DcMotorEx frontLeftDrive, frontRightDrive, backLeftDrive, backRightDrive;
+    //shooter components
     DcMotorEx flyWheel;
-    DcMotor intake;
     Servo pusher1;
 
-    GoBildaPinpointDriver pinpointDriver;
-    public DistanceUnit distUnit = DistanceUnit.INCH;
-    public AngleUnit headingUnit = AngleUnit.DEGREES;
-    IMU imu;
-
-    VisionPortal visionPortal;
-    WebcamName webcam;
-
-    public Pose2D positions;
-
-    public double yOffset = 152.0;
-    public double xOffset = -25.0;
-
-    double maxSpeed = 4000;
     double flyWheelMaxSpeed = 2300;
     double flyWheelPower = 0.5;
-    double intakePower = 1.0;
-
     boolean wheelsOn = false;
+    ElapsedTime wheelWait = new ElapsedTime(0);
+
+    //intake
+    DcMotor intake;
+    double intakePower = 1.0;
     boolean intakeOn = false;
     boolean intakeReverse = false;
+    ElapsedTime intakeTime = new ElapsedTime(0);
 
+    //odometry
+    GoBildaPinpointDriver pinpointDriver;
+    public Pose2D positions;
+    public double yOffset = 152.0; // mm
+    public double xOffset = -25.0;
+
+    public DistanceUnit distUnit = DistanceUnit.INCH;
+    public AngleUnit headingUnit = AngleUnit.DEGREES;
+
+    //imu to get robot direction and for field-relative drive if needed in the future
+    IMU imu;
+
+    //automations
     boolean autoaim = false;
-
+    double hoopX = -65;
+    double hoopY = 65;
     boolean burstActive = false;
     int shotCount = 0;
-
-    ElapsedTime wheelWait = new ElapsedTime();
-    ElapsedTime intakeTime = new ElapsedTime(0);
     ElapsedTime shotTimer = new ElapsedTime();
 
+    //LEDs
     private RevBlinkinLedDriver ledDriver;
     private RevBlinkinLedDriver.BlinkinPattern curPattern;
 
     @Override
     public void init() {
-
         // drivetrain
         frontLeftDrive = hardwareMap.get(DcMotorEx.class, "frontLeft");
         frontRightDrive = hardwareMap.get(DcMotorEx.class, "frontRight");
@@ -90,23 +91,30 @@ public class RedTeleOp extends OpMode {
         backLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // intake & flywheel
+        //flywheel
         flyWheel = hardwareMap.get(DcMotorEx.class, "flyWheel");
-        intake = hardwareMap.get(DcMotor.class, "intake");
-
         flyWheel.setDirection(DcMotor.Direction.REVERSE);
-        intake.setDirection(DcMotorSimple.Direction.REVERSE);
-
         flyWheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         PIDFCoefficients adjustedPID = new PIDFCoefficients(500, 1.5, 5.0, 0.0);
         flyWheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, adjustedPID);
 
-        // pinpoint
+        flyWheel.setVelocity(0);
+
+        //intake
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        intake.setPower(0);
+
+        //servo
+        pusher1 = hardwareMap.get(Servo.class, "pusher1");
+        pusher1.setPosition(0.75);
+
+        //pinpoint odometry
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
-
-        // RED start position
+        //RED start position
         Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 64, -64, AngleUnit.DEGREES, 0);
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
@@ -120,18 +128,6 @@ public class RedTeleOp extends OpMode {
 
         imu.initialize(new IMU.Parameters(orientationOnRobot));
 
-        webcam = hardwareMap.get(WebcamName.class, "webcam");
-        visionPortal = new VisionPortal.Builder()
-                .setCamera(webcam)
-                .build();
-
-        // servo
-        pusher1 = hardwareMap.get(Servo.class, "pusher1");
-        pusher1.setPosition(0.75);
-
-        flyWheel.setVelocity(0);
-        intake.setPower(0);
-
         //LED driver init
         ledDriver = hardwareMap.get(RevBlinkinLedDriver.class, "led");
         curPattern = RevBlinkinLedDriver.BlinkinPattern.RED;
@@ -140,15 +136,18 @@ public class RedTeleOp extends OpMode {
 
     @Override
     public void loop() {
-
+        //update pinpoint
         pinpointDriver.update();
         positions = pinpointDriver.getPosition();
 
+        //autocompute flywheel power using odometry
         flyWheelPower = computeShooterPowerAuto();
 
+        //update LED pattern
         curPattern = interpolateLED();
         ledDriver.setPattern(curPattern);
 
+        //intake code
         if (!burstActive) {
             if (gamepad1.bWasPressed()) {
                 intakeOn = !intakeOn;
@@ -173,11 +172,16 @@ public class RedTeleOp extends OpMode {
             }
         }
 
-        if (intakeReverse) intake.setPower(-intakePower);
-        else if (intakeOn) intake.setPower(intakePower);
-        else intake.setPower(0.0);
+        if (intakeReverse) {
+            intake.setPower(-intakePower);
+        } else if (intakeOn) {
+            intake.setPower(intakePower);
+        } else {
+            intake.setPower(0.0);
+        }
 
 
+        //3 cycle balls
         double targetVelocity = flyWheelPower * flyWheelMaxSpeed;
         double velocity = flyWheel.getVelocity();
         boolean flywheelReady = velocity >= targetVelocity && velocity <= targetVelocity * 1.02;
@@ -203,28 +207,32 @@ public class RedTeleOp extends OpMode {
             }
         }
 
-        if (burstActive) runBurstCycle();
 
-
-        if (!burstActive && gamepad1.aWasPressed()) {
-            wheelsOn = !wheelsOn;
+        //flywheel on/off
+        if (!burstActive) {
+            if (gamepad1.aWasPressed()) {
+                wheelsOn = !wheelsOn;
+                if (wheelsOn) {
+                    intakeOn = false;
+                }
+            }
             if (wheelsOn) {
-                intakeOn = false;
+                flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
+            } else {
+                flyWheel.setVelocity(0.0);
             }
         }
 
-        if (wheelsOn) flyWheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
-        else flyWheel.setVelocity(0);
-
-
+        //manual shooting code
         if (!burstActive) {
             if (gamepad1.rightBumperWasPressed()
                     && flyWheel.getVelocity() >= flyWheelPower * flyWheelMaxSpeed
-                    && flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 1.05) {
+                    && flyWheel.getVelocity() <= flyWheelPower * flyWheelMaxSpeed * 1.05
+            ) {
                 wheelWait.reset();
             }
 
-            if (wheelWait.milliseconds() < 500) {
+            if (wheelWait.milliseconds() >= 0 && wheelWait.milliseconds() < 500) {
                 pusher1.setPosition(0.35);
             } else {
                 pusher1.setPosition(0.75);
@@ -276,18 +284,18 @@ public class RedTeleOp extends OpMode {
         if (autoaim) {
             rotate = angleToHoop();
         } else {
-            rotate = gamepad1.right_stick_x;
+            rotate = gamepad1.right_stick_x * 0.7;
         }
 
-        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -rotate);
+        drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, -1 * rotate);
 
         //debug
         telemetry.addData("Position", Math.round(positions.getX(distUnit)) + " " + Math.round(positions.getY(distUnit)) + " " + Math.round(positions.getHeading(headingUnit)));
         telemetry.addData("Flywheel power", flyWheelPower);
         telemetry.addData("Intake power", intakePower);
         telemetry.addData("Speed", flyWheel.getVelocity());
-        telemetry.addData("Shots", shotCount);
         telemetry.update();
+
     }
 
 
@@ -335,12 +343,8 @@ public class RedTeleOp extends OpMode {
     private double computeShooterPowerAuto() {
         Pose2D pos = pinpointDriver.getPosition();
 
-        double x = pos.getX(DistanceUnit.INCH);
-        double y = pos.getY(DistanceUnit.INCH);
-
-        // RED hoop location – adjust if this is wrong
-        double hoopX = -64;
-        double hoopY = 64;
+        double x = pos.getX(distUnit);
+        double y = pos.getY(distUnit);
 
         double dx = hoopX - x;
         double dy = hoopY - y;
@@ -362,42 +366,38 @@ public class RedTeleOp extends OpMode {
 
 
     private double angleToHoop() {
-
         Pose2D pos = pinpointDriver.getPosition();
-
         double x = pos.getX(DistanceUnit.INCH);
         double y = pos.getY(DistanceUnit.INCH);
-        double heading = pos.getHeading(AngleUnit.DEGREES);
-
-        double hoopX = -63;
-        double hoopY = 63;
+        double heading = pos.getHeading(headingUnit);
 
         double dx = hoopX - x;
         double dy = hoopY - y;
 
+        //heading difference to hoop
         double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
 
+        //desired angle
         double desired = AngleUnit.normalizeDegrees(frontAngle - 90);
 
-        // raw error
+        //current heading difference
         double error = AngleUnit.normalizeDegrees(heading - desired);
 
         telemetry.addData("Desired", desired);
         telemetry.addData("Error", error);
 
-        // stop if aligned
         if (Math.abs(error) < 1.0) {
             autoaim = false;
             return 0;
         }
 
-        //normal
+        //interpolate speed as getting closer to desired heading
         double normalized = Range.clip(Math.abs(error) / 90.0, 0.0, 1.0);
         double gain = Math.pow(normalized, 1.2);
 
         double kP = 0.04;
         double kD = 0.0018;
-        double headingRate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+        double headingRate = imu.getRobotAngularVelocity(headingUnit).zRotationRate;
 
         double output = gain * (error * kP - headingRate * kD);
 
@@ -405,8 +405,7 @@ public class RedTeleOp extends OpMode {
             output = 0.18 * Math.signum(output);
         }
 
-        output = Range.clip(output, -0.75, 0.75);
-
+        output = Range.clip(output, -0.9, 0.9);
 
         return output;
     }
