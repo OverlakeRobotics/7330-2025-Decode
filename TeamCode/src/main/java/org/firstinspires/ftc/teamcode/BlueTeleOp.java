@@ -368,11 +368,10 @@ public class BlueTeleOp extends OpMode {
         double distanceInches = Math.hypot(dx, dy);
         double distanceFeet = distanceInches / 12.0;
 
-        double a = -0.0019047619;
-        double b = 0.0676190476;
-        double c = 0.1628571429;
+        double A = 0.1966848;
+        double B = 0.0211523;
 
-        double power = a * distanceFeet * distanceFeet + b * distanceFeet + c;
+        double power = A * Math.sqrt(distanceFeet) + B;
 
         telemetry.addData("Shooter distance (ft)", distanceFeet);
         telemetry.addData("Shooter auto power", power);
