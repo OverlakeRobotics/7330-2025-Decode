@@ -9,8 +9,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.components.GoBildaPinpointOdometry;
@@ -20,15 +20,9 @@ import org.firstinspires.ftc.teamcode.system.OdometryHolonomicDrivetrain;
 
 import java.util.Arrays;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-import org.json.JSONException;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-
 @Config
-@Autonomous(name = "Path Planning Example", group = "Autonomous")
-public class PathPlanExample extends OpMode {
+@Autonomous(name = "BlueAuton", group = "Autonomous")
+public class BlueAuton extends OpMode {
     public double yOffset = 152.0; // mm
     public double xOffset = -25.0;
 
@@ -66,9 +60,14 @@ public class PathPlanExample extends OpMode {
     ElapsedTime shotTimer = new ElapsedTime();
     ElapsedTime shuffleTimer = new ElapsedTime();
 
+    GoBildaPinpointDriver pinpointDriver;
+
+    double hoopX = 65;
+    double hoopY = 65;
+
     @Override
     public void init() {
-        GoBildaPinpointDriver pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
         driveTrain = new OdometryHolonomicDrivetrain(
                 hardwareMap.get(DcMotorEx.class, "backLeft"),
@@ -129,6 +128,7 @@ public class PathPlanExample extends OpMode {
                 intake.setPower(0.0);
             }
         }
+        flyWheelPower = computeShooterPowerAuto();
 
         driveTrain.setVelocity((int) (80 * BasicHolonomicDrivetrain.FORWARD_COUNTS_PER_INCH));
         if (pauseTimeLeft <= 0) {
@@ -148,6 +148,8 @@ public class PathPlanExample extends OpMode {
                         break;
                     case "shooterVelocity":
                         shooting = true;
+                        flyWheelPower = computeShooterPowerAuto();
+                        flywheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
                         break;
                     case "intake":
                         intakeOn = !intakeOn;
@@ -160,19 +162,6 @@ public class PathPlanExample extends OpMode {
                 lastTagIndex++;
             }
         } else {
-            if (shuffle) {
-                if (shuffleTimer.milliseconds() > 10 && shuffleTimer.milliseconds() <= 75) {
-                    intake.setPower(-1.0);
-                }
-                if (shuffleTimer.milliseconds() > 75 && shuffleTimer.milliseconds() <= 225) {
-                    intake.setPower(1.0);
-                }
-                if (shuffleTimer.milliseconds() > 225) {
-                    shuffle = false;
-                }
-            } else {
-                shuffleTimer.reset();
-            }
 
             double targetVelocity = flyWheelPower * flyWheelMaxSpeed;
             double velocity = flywheel.getVelocity();
@@ -184,74 +173,18 @@ public class PathPlanExample extends OpMode {
                 shotTimer.reset();
             }
 
-            if (burstActive) {
-
-                double t = shotTimer.milliseconds();
-
-                if (shotCount == 0) {
-                    if (t <= 500) {
-                        intakeOn = false;
-                        pusher1.setPosition(0.30);
-                    } else if (t > 500 && t <= 1000) {
-                        pusher1.setPosition(0.75);
-                    } else if (t > 1000 && t <= 1700) {
-                        pusher1.setPosition(0.75);
-                        intakeOn = true;
-                    } else {
-                        shotCount++;
-                        intakeOn = false;
-                        intakeReverse = false;
-                        shotTimer.reset();
-                    }
-                }
-
-                else if (shotCount == 1) {
-                    if (t <= 500) {
-                        pusher1.setPosition(0.30);
-                        if (t > 350) {
-                            intakeReverse = true;
-                            intakeOn = false;
-                        }
-                    } else if (t > 500 && t <= 1000) {
-                        intakeReverse = false;
-                        pusher1.setPosition(0.75);
-                    } else {
-                        shotCount++;
-                        intakeOn = false;
-                        intakeReverse = false;
-                        shotTimer.reset();
-                    }
-
-                } else if (shotCount == 2) {
-                    if (t <= 800) {
-                        intakeOn = true;
-                        intakeReverse = false;
-                    } else if (t > 800 && t <= 1300) {
-                        intakeOn = false;
-                        pusher1.setPosition(0.30);
-                    } else if (t > 1300 && t <= 1800) {
-                        pusher1.setPosition(0.75);
-                    } else {
-                        shotCount++;
-                        intakeOn = false;
-                        intakeReverse = false;
-                        shotTimer.reset();
-                    }
-                }
-
-                if (shotCount >= 3) {
-                    burstActive = false;
-                }
+            if (burstActive && flywheelReady) {
+                runBurstCycle();
             }
-
 
             if (pauseTimeLeft <= 0.1) {
                 intakeOn = false;
             }
 
             telemetry.addData("Shots taken", shotCount);
+            telemetry.addData("distance + power", flyWheelPower);
+            telemetry.addData("curSpeed + required", Math.round(velocity) + " " + targetVelocity);
             telemetry.addData("Shooter Ready", flywheelReady);
-            telemetry.addData("Shuffling", shuffle);
             telemetry.update();
 
             if (!burstActive && !shooting) {
@@ -272,5 +205,57 @@ public class PathPlanExample extends OpMode {
     @Override
     public void stop() {
         PathServer.stopServer();
+    }
+
+    private double computeShooterPowerAuto() {
+        Pose2D pos = pinpointDriver.getPosition();
+
+        double x = pos.getX(DistanceUnit.INCH);
+        double y = pos.getY(DistanceUnit.INCH);
+
+        double dx = hoopX - x;
+        double dy = hoopY - y;
+
+        double distanceInches = Math.hypot(dx, dy);
+        double distanceFeet = distanceInches / 12.0;
+
+        double A = 0.1966848;
+        double B = 0.0311523;
+
+        double power = A * Math.sqrt(distanceFeet) + B;
+
+        telemetry.addData("position", Math.round(x) + ", " + Math.round(y));
+        telemetry.addData("Shooter distance (ft)", distanceFeet);
+        telemetry.addData("Shooter auto power", power);
+
+        return Range.clip(power, 0.0, 1.0);
+    }
+
+    private void runBurstCycle() {
+        double t = shotTimer.milliseconds();
+
+        if (shotCount >= 3) {
+            burstActive = false;
+            pusher1.setPosition(0.75);
+            intakeOn = false;
+            intakeReverse = false;
+        } else {
+            int finalTime = 1500;
+            if (shotCount == 2) finalTime = 1700;
+            if (t <= 500) {
+                pusher1.setPosition(0.30);
+            } else if (t <= 1000) {
+                pusher1.setPosition(0.75);
+            } else if (t <= finalTime) {
+                intakeOn = true;
+                pusher1.setPosition(0.75);
+            } else {
+                shotCount++;
+                intakeOn = false;
+                intakeReverse = false;
+                shotTimer.reset();
+                return;
+            }
+        }
     }
 }
