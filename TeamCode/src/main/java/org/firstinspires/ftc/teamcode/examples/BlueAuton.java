@@ -152,7 +152,7 @@ public class BlueAuton extends OpMode {
                         flywheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
                         break;
                     case "intake":
-                        intakeOn = !intakeOn;
+                        intakeOn = true;
                         break;
                     case "shuffle":
                         shuffle = true;
@@ -175,10 +175,6 @@ public class BlueAuton extends OpMode {
 
             if (burstActive && flywheelReady) {
                 runBurstCycle();
-            }
-
-            if (pauseTimeLeft <= 0.1) {
-                intakeOn = false;
             }
 
             telemetry.addData("Shots taken", shotCount);

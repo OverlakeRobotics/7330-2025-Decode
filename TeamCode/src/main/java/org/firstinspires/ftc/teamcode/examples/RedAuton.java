@@ -152,7 +152,7 @@ public class RedAuton extends OpMode {
                         flywheel.setVelocity(flyWheelMaxSpeed * flyWheelPower);
                         break;
                     case "intake":
-                        intakeOn = !intakeOn;
+                        intakeOn = true;
                         break;
                     case "shuffle":
                         shuffle = true;
@@ -175,10 +175,6 @@ public class RedAuton extends OpMode {
 
             if (burstActive && flywheelReady) {
                 runBurstCycle();
-            }
-
-            if (pauseTimeLeft <= 0.1) {
-                intakeOn = false;
             }
 
             telemetry.addData("Shots taken", shotCount);
@@ -236,7 +232,7 @@ public class RedAuton extends OpMode {
             intakeReverse = false;
         } else {
             int finalTime = 1500;
-            if (shotCount == 2) finalTime = 1700;
+            if (shotCount == 3) finalTime = 1700;
             if (t <= 500) {
                 pusher1.setPosition(0.30);
             } else if (t <= 1000) {
