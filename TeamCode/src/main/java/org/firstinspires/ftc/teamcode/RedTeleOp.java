@@ -115,7 +115,7 @@ public class RedTeleOp extends OpMode {
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpointDriver.setOffsets(xOffset, yOffset);
         //RED start position
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 64, -64, AngleUnit.DEGREES, 0);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 63.5, -63.5, AngleUnit.DEGREES, 0);
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
         positions = pinpointDriver.getPosition();
@@ -377,7 +377,7 @@ public class RedTeleOp extends OpMode {
         double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
 
         //desired angle
-        double desired = AngleUnit.normalizeDegrees(frontAngle - 90);
+        double desired = AngleUnit.normalizeDegrees(frontAngle - 91.5);
 
         //current heading difference
         double error = AngleUnit.normalizeDegrees(heading - desired);
@@ -385,7 +385,7 @@ public class RedTeleOp extends OpMode {
         telemetry.addData("Desired", desired);
         telemetry.addData("Error", error);
 
-        if (Math.abs(error) < 1.0) {
+        if (Math.abs(error) < 0.01) {
             autoaim = false;
             return 0;
         }
