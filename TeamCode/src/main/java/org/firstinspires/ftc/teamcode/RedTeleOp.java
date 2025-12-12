@@ -399,12 +399,12 @@ public class RedTeleOp extends OpMode {
         double headingRate = imu.getRobotAngularVelocity(headingUnit).zRotationRate;
 
         double output = gain * (error * kP - headingRate * kD);
+//
+//        if (Math.abs(error) < 12 && Math.abs(output) < 0.18) {
+//            output = 0.18 * Math.signum(output);
+//        }
 
-        if (Math.abs(error) < 12 && Math.abs(output) < 0.18) {
-            output = 0.18 * Math.signum(output);
-        }
-
-        output = Range.clip(output, -0.9, 0.9);
+        output = Range.clip(output, -1.0, 1.0);
 
         return output;
     }
