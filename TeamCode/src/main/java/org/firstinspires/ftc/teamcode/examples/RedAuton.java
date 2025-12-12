@@ -230,9 +230,10 @@ public class RedAuton extends OpMode {
             pusher1.setPosition(0.75);
             intakeOn = false;
             intakeReverse = false;
+            shooting = false;
         } else {
             int finalTime = 1500;
-            if (shotCount == 3) finalTime = 1700;
+            if (shotCount == 2) finalTime = 0;
             if (t <= 500) {
                 pusher1.setPosition(0.30);
             } else if (t <= 1000) {
