@@ -54,11 +54,14 @@ public class BlueTeleOp extends OpMode {
     public DistanceUnit distUnit = DistanceUnit.INCH;
     public AngleUnit headingUnit = AngleUnit.DEGREES;
 
+    public ElapsedTime pinpointReset = new ElapsedTime(0);
+
     //imu to get robot direction and for field-relative drive if needed in the future
     IMU imu;
 
     //automations
     boolean autoaim = false;
+    double autoaimOffset = 1.5;
     double hoopX = -65;
     double hoopY = -65;
     boolean burstActive = false;
@@ -112,9 +115,14 @@ public class BlueTeleOp extends OpMode {
 
         //pinpoint odometry
         pinpointDriver = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpointReset.reset();
+        pinpointDriver.resetPosAndIMU();
+        while (pinpointReset.milliseconds() <= 250) {
+
+        }
         pinpointDriver.setOffsets(xOffset, yOffset);
         //RED start position
-        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, 63.5, 63.5, AngleUnit.DEGREES, 0);
+        Pose2D initialPos = new Pose2D(DistanceUnit.INCH, -62, -10, AngleUnit.DEGREES, 0);
         pinpointDriver.setPosition(initialPos);
         pinpointDriver.initialize();
         positions = pinpointDriver.getPosition();
@@ -242,20 +250,12 @@ public class BlueTeleOp extends OpMode {
             flyWheel.setVelocity(-0.2 * flyWheelMaxSpeed);
         }
 
-        //flywheel power adjust
+        //DEBUG AUTOAIM OFFSET TEST
 //        if (gamepad1.dpadDownWasPressed()) {
-//            if (flyWheelPower <= 0.05) {
-//                flyWheelPower = 0.0;
-//            } else {
-//                flyWheelPower -= 0.1;
-//            }
+//            autoaimOffset -= 0.25;
 //        }
 //        if (gamepad1.dpadUpWasPressed()) {
-//            if (flyWheelPower >= 0.95) {
-//                flyWheelPower = 1.0;
-//            } else {
-//                flyWheelPower += 0.1;
-//            }
+//            autoaimOffset += 0.25;
 //        }
 
         //adjust intake power
@@ -293,6 +293,7 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("Flywheel power", flyWheelPower);
         telemetry.addData("Intake power", intakePower);
         telemetry.addData("Speed", flyWheel.getVelocity());
+        telemetry.addData("Autoaim Offset", autoaimOffset);
         telemetry.update();
     }
 
@@ -393,7 +394,7 @@ public class BlueTeleOp extends OpMode {
         double frontAngle = Math.toDegrees(Math.atan2(dy, dx));
 
         //desired angle
-        double desired = AngleUnit.normalizeDegrees(frontAngle - 91.5);
+        double desired = AngleUnit.normalizeDegrees(frontAngle - 90 - autoaimOffset);
 
         //current heading difference
         double error = AngleUnit.normalizeDegrees(heading - desired);
@@ -401,26 +402,28 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("Desired", desired);
         telemetry.addData("Error", error);
 
-        if (Math.abs(error) < 0.01) {
+        if (Math.abs(error) < 0.25) {
             autoaim = false;
             return 0;
         }
 
         //interpolate speed as getting closer to desired heading
         double normalized = Range.clip(Math.abs(error) / 90.0, 0.0, 1.0);
-        double gain = Math.pow(normalized, 1.2);
+        double gain = Math.pow(normalized, 0.3333);
 
         double kP = 0.04;
-        double kD = 0.0018;
+        double kD = 0.0038;
         double headingRate = imu.getRobotAngularVelocity(headingUnit).zRotationRate;
 
         double output = gain * (error * kP - headingRate * kD);
-//
-//        if (Math.abs(error) < 12 && Math.abs(output) < 0.18) {
-//            output = 0.18 * Math.signum(output);
-//        }
 
-        output = Range.clip(output, -1.0, 1.0);
+        if (Math.abs(error) < 12 && Math.abs(error) > 2.5 && Math.abs(output) < 0.30) {
+            output = 0.12 * Math.signum(output);
+        }
+
+        output = Range.clip(output, -0.8, 0.8);
+
+        telemetry.addData("output", output);
 
         return output;
     }
